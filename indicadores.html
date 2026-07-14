@@ -18,6 +18,7 @@
       <div class="spacer"></div>
       <div class="wrap-tools">
         <div class="field hide-sm"><span id="icCal"></span><span class="mono" style="font-size:12.5px;color:var(--ink)">2026</span></div>
+        <button class="btn btn-ghost" id="btnReset" title="Restablecer datos de la demostración"><span id="icReset"></span> Restablecer</button>
         <button class="btn btn-primary" id="btnNew"><span id="icPlus"></span> Nuevo indicador</button>
       </div>
     </div>
@@ -101,11 +102,12 @@
   <script src="assets/vendor/apexcharts.min.js"></script>
   <script src="assets/js/app.js"></script>
   <script>
-    /* ---- Totales institucionales del registro (muestra representativa abajo) ---- */
-    var N_TOTAL = 76, N_PERM = 32, N_TEMP = 44;
+    /* ---- Totales institucionales base del registro (muestra representativa abajo) ---- */
+    var N_PERM_BASE = 32, N_TEMP_BASE = 44;
 
     document.getElementById('icCal').innerHTML = App.icon('calendar');
     document.getElementById('icPlus').innerHTML = App.icon('plus');
+    document.getElementById('icReset').innerHTML = App.icon('trash');
     document.getElementById('bnIc').innerHTML = App.icon('target');
 
     /* formatea enteros y decimales sin redondear (p. ej. 0.11 % PIB) */
@@ -117,11 +119,45 @@
     /* color según nivel de cumplimiento */
     function levelColor(p) { return p >= 90 ? 'green' : (p >= 75 ? 'amber' : 'coral'); }
 
-    App.data('indicadores').then(function (d) {
-      if (!d) return;
-      var perm = d.permanentes || [], temp = d.temporales || [], comp = d.comparativo || {};
+    var seedPerm = [], seedTemp = [];
+    var perm = [], temp = [];
+    var spCharts = [];   /* instancias de sparklines a destruir en cada re-render */
 
-      /* ---- Comparativo histórico (líneas, doble eje) ---- */
+    var gridPerm = document.getElementById('gridPerm');
+    var tempBody = document.getElementById('tempBody');
+
+    function reload() {
+      perm = App.db.merge('indicadores_perm', seedPerm, 'codigo');
+      temp = App.db.merge('indicadores_temp', seedTemp, 'codigo');
+      renderResumen();
+      renderPerm();
+      renderTemp();
+      App.reveal();
+    }
+
+    /* ---- Resumen (totales institucionales + cumplimiento promedio) ---- */
+    function renderResumen() {
+      var nPerm = N_PERM_BASE + Math.max(0, perm.length - seedPerm.length);
+      var nTemp = N_TEMP_BASE + Math.max(0, temp.length - seedTemp.length);
+      var nTotal = nPerm + nTemp;
+      var avg = perm.length
+        ? Math.round(perm.reduce(function (a, p) { return a + (p.valor / (p.meta || 1)); }, 0) / perm.length * 100)
+        : 0;
+      App.countUp(document.getElementById('rTotal'), nTotal, { dur: 1000 });
+      App.countUp(document.getElementById('rPerm'), nPerm, { dur: 1000 });
+      App.countUp(document.getElementById('rTemp'), nTemp, { dur: 1000 });
+      App.countUp(document.getElementById('rCumpl'), avg, { suffix: '%', dur: 1100 });
+      var rbar = document.getElementById('rBar');
+      requestAnimationFrame(function () { setTimeout(function () { rbar.style.width = avg + '%'; }, 220); });
+
+      document.getElementById('notePerm').textContent =
+        'Mostrando ' + perm.length + ' de ' + nPerm + ' indicadores permanentes del registro.';
+      document.getElementById('noteTemp').textContent =
+        'Mostrando ' + temp.length + ' de ' + nTemp + ' indicadores temporales vinculados a proyectos.';
+    }
+
+    /* ---- Comparativo histórico (líneas, doble eje) · estático, se dibuja una sola vez ---- */
+    function renderComparativo(comp) {
       new ApexCharts(document.getElementById('chComp'), App.apex({
         chart: { type: 'line', height: 308 },
         series: [
@@ -143,27 +179,16 @@
         legend: { show: false },
         tooltip: { shared: true, intersect: false }
       })).render();
+    }
 
-      /* ---- Resumen ---- */
-      var avg = perm.length
-        ? Math.round(perm.reduce(function (a, p) { return a + (p.valor / p.meta); }, 0) / perm.length * 100)
-        : 0;
-      App.countUp(document.getElementById('rTotal'), N_TOTAL, { dur: 1000 });
-      App.countUp(document.getElementById('rPerm'), N_PERM, { dur: 1000 });
-      App.countUp(document.getElementById('rTemp'), N_TEMP, { dur: 1000 });
-      App.countUp(document.getElementById('rCumpl'), avg, { suffix: '%', dur: 1100 });
-      var rbar = document.getElementById('rBar');
-      requestAnimationFrame(function () { setTimeout(function () { rbar.style.width = avg + '%'; }, 220); });
-
-      document.getElementById('notePerm').textContent =
-        'Mostrando ' + perm.length + ' de ' + N_PERM + ' indicadores permanentes del registro.';
-      document.getElementById('noteTemp').textContent =
-        'Mostrando ' + temp.length + ' de ' + N_TEMP + ' indicadores temporales vinculados a proyectos.';
-
-      /* ---- Permanentes (tarjetas con sparkline) ---- */
-      var gridPerm = document.getElementById('gridPerm');
+    /* ---- Permanentes (tarjetas con sparkline) ---- */
+    function renderPerm() {
+      spCharts.forEach(function (c) { try { c.destroy(); } catch (e) {} });
+      spCharts = [];
+      gridPerm.innerHTML = '';
       perm.forEach(function (p, i) {
-        var cumpl = Math.round(p.valor / p.meta * 100);
+        var meta = p.meta || 1;
+        var cumpl = Math.round(p.valor / meta * 100);
         var barW = Math.min(100, cumpl);
         var col = levelColor(cumpl);
         var card = App.el(
@@ -190,20 +215,24 @@
           '</div>');
         gridPerm.appendChild(card);
 
-        new ApexCharts(card.querySelector('.sp'), App.apex({
+        var sp = new ApexCharts(card.querySelector('.sp'), App.apex({
           chart: { type: 'line', height: 42, sparkline: { enabled: true } },
           series: [{ name: p.codigo, data: p.tendencia || [] }],
           stroke: { width: 2, curve: 'smooth' },
           colors: ['#0FA9A0'],
           tooltip: { y: { title: { formatter: function () { return ''; } }, formatter: function (v) { return fmt(v) + ' ' + p.unidad; } } }
-        })).render();
+        }));
+        sp.render();
+        spCharts.push(sp);
 
         var bar = card.querySelector('.bar');
         requestAnimationFrame(function () { setTimeout(function () { bar.style.width = barW + '%'; }, 140 + i * 70); });
       });
+    }
 
-      /* ---- Temporales (tabla) ---- */
-      var tbody = document.getElementById('tempBody');
+    /* ---- Temporales (tabla) ---- */
+    function renderTemp() {
+      tempBody.innerHTML = '';
       temp.forEach(function (t, i) {
         var col = t.avance >= 60 ? 'green' : (t.avance >= 40 ? 'amber' : 'coral');
         var tr = App.el(
@@ -220,12 +249,19 @@
                 '<div class="avatar ' + App.avatarClass(t.responsable) + '" style="width:28px;height:28px;font-size:11px;border-radius:8px">' + App.initials(t.responsable) + '</div>' +
                 '<span style="font-size:12.5px">' + App.esc(t.responsable) + '</span></div></td>' +
           '</tr>');
-        tbody.appendChild(tr);
+        tempBody.appendChild(tr);
         var bar = tr.querySelector('.bar');
         requestAnimationFrame(function () { setTimeout(function () { bar.style.width = t.avance + '%'; }, 160 + i * 60); });
       });
+    }
 
-      App.reveal();
+    /* ---- Carga inicial ---- */
+    App.data('indicadores').then(function (d) {
+      if (!d) return;
+      seedPerm = d.permanentes || [];
+      seedTemp = d.temporales || [];
+      renderComparativo(d.comparativo || {});
+      reload();
     });
 
     /* ---- Cambio de pestañas Permanentes / Temporales ---- */
@@ -239,10 +275,56 @@
       });
     });
 
-    /* ---- Botón nuevo indicador (demo) ---- */
+    /* ---- Nuevo indicador ---- */
     document.getElementById('btnNew').addEventListener('click', function () {
-      var b = this; b.innerHTML = App.icon('check') + ' Registrado';
-      setTimeout(function () { b.innerHTML = App.icon('plus') + ' Nuevo indicador'; }, 1600);
+      App.formModal({
+        title: 'Nuevo indicador', subtitle: 'Registrar un indicador permanente o temporal del Observatorio',
+        icon: 'gauge', size: 'lg', submitLabel: 'Crear indicador', submitIcon: 'plus',
+        fields: [
+          { name: 'tipo', label: 'Tipo de indicador', type: 'select', options: ['Permanente', 'Temporal'], value: 'Permanente' },
+          { name: 'nombre', label: 'Nombre del indicador', required: true, col: 2, placeholder: 'Ej. Investigadores activos en el registro nacional' },
+          { name: 'unidad', label: 'Unidad de medida', placeholder: 'personas, %, proyectos…' },
+          { name: 'periodo', label: 'Período', value: '2026' },
+          { name: 'valor', label: 'Valor actual', type: 'number', required: true, placeholder: '0' },
+          { name: 'meta', label: 'Meta', type: 'number', required: true, placeholder: '0' },
+          { name: 'responsable', label: 'Responsable', placeholder: 'Ej. Dirección de Registro' },
+          { name: 'fuente', label: 'Fuente', placeholder: 'Ej. Directorio Nacional' },
+          { name: 'proyecto', label: 'Proyecto vinculado', col: 2, placeholder: 'PRY-2026-XXX (solo temporal)', help: 'Aplica únicamente a indicadores temporales.' }
+        ],
+        onSubmit: function (v, close) {
+          if (v.tipo === 'Permanente') {
+            var valorP = Number(v.valor) || 0;
+            App.db.add('indicadores_perm', {
+              codigo: App.db.nextId('IND-P'), nombre: v.nombre, unidad: v.unidad || '—', periodo: v.periodo || '2026',
+              valor: valorP, meta: Number(v.meta) || 0, responsable: v.responsable || '—', fuente: v.fuente || '—',
+              formula: 'Definida por el usuario', tendencia: [valorP]
+            });
+          } else {
+            var valorT = Number(v.valor) || 0, metaT = Number(v.meta) || 1;
+            App.db.add('indicadores_temp', {
+              codigo: App.db.nextId('IND-T'), nombre: v.nombre, proyecto: v.proyecto || '—', unidad: v.unidad || '—',
+              periodo: v.periodo || '2026-T1', valor: valorT, meta: metaT,
+              avance: Math.round(valorT / metaT * 100), responsable: v.responsable || '—'
+            });
+          }
+          reload(); close(); App.toast('Indicador creado.');
+        }
+      });
+    });
+
+    /* ---- Restablecer datos de la demostración ---- */
+    document.getElementById('btnReset').addEventListener('click', function () {
+      App.modal({
+        title: 'Restablecer datos', subtitle: 'Se descartarán los indicadores agregados en esta demostración', icon: 'trash', size: 'sm',
+        body: '<p class="muted" style="margin:0">Los indicadores permanentes y temporales que agregaste en la demostración se eliminarán y volverán a mostrarse los indicadores originales. ¿Deseas continuar?</p>',
+        actions: [
+          { label: 'Cancelar', class: 'btn-ghost', onClick: function (close) { close(); } },
+          { label: 'Restablecer', class: 'btn-primary', icon: 'trash', onClick: function (close) {
+              App.db.reset('indicadores_perm'); App.db.reset('indicadores_temp');
+              reload(); close(); App.toast('Datos restablecidos a los indicadores originales.', { type: 'info' });
+          } }
+        ]
+      });
     });
   </script>
 </body>

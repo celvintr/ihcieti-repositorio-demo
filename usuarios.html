@@ -17,6 +17,7 @@
       </div>
       <div class="spacer"></div>
       <div class="wrap-tools">
+        <button class="btn btn-ghost" id="btnReset" title="Restablecer datos de la demostración"><span id="icReset"></span> Restablecer</button>
         <button class="btn btn-primary" id="btnNuevo"><span id="icPlus"></span> Nuevo usuario</button>
       </div>
     </div>
@@ -91,6 +92,7 @@
     document.getElementById('icSearch').innerHTML = App.icon('search');
     document.getElementById('icDl').innerHTML = App.icon('download');
     document.getElementById('icShieldNote').innerHTML = App.icon('shield');
+    document.getElementById('icReset').innerHTML = App.icon('trash');
 
     /* ---- Tabs ---- */
     var PANES = ['usuarios', 'roles', 'audit'];
@@ -127,58 +129,135 @@
       teal: 'background:var(--teal-050);color:var(--teal-700)'
     };
 
+    var ROLES = ['Administrador', 'Gestor de Indicadores', 'Gestor de Proyectos', 'Validador', 'Analista', 'Consulta pública'];
+    var ESTADOS = ['Activo', 'Inactivo'];
+
+    /* ---- Estado y elementos ---- */
+    var seed = [], usuarios = [];
+    var tbody = document.getElementById('uBody');
+    var qEl = document.getElementById('uSearch');
+    var selRol = document.getElementById('uRol');
+    var estEl = document.getElementById('uEstado');
+
+    function findUser(email) {
+      for (var i = 0; i < usuarios.length; i++) if (String(usuarios[i].email) === String(email)) return usuarios[i];
+      return null;
+    }
+
+    function userRow(u) {
+      var rb = rolBadge[u.rol] || 'gray';
+      var dot = u.estado === 'Activo' ? 'dot-green' : 'dot-gray';
+      return '<tr>' +
+        '<td><div class="cell-lead"><div class="avatar ' + App.avatarClass(u.nombre) + '">' + App.esc(App.initials(u.nombre)) + '</div>' +
+          '<div><div class="t-primary">' + App.esc(u.nombre) + '</div><div class="muted tiny">' + App.esc(u.email) + '</div></div></div></td>' +
+        '<td class="muted">' + App.esc(u.unidad) + '</td>' +
+        '<td><span class="badge ' + rb + '">' + App.esc(u.rol) + '</span></td>' +
+        '<td><span class="status"><span class="dot ' + dot + '"></span>' + App.esc(u.estado) + '</span></td>' +
+        '<td class="mono muted tiny">' + App.esc(u.ultimoAcceso) + '</td>' +
+        '<td><div style="display:flex;gap:6px;justify-content:flex-end">' +
+          '<button class="btn btn-sm btn-ghost btn-edit" data-email="' + App.esc(u.email) + '" title="Editar">' + App.icon('edit') + '</button>' +
+          '<button class="btn btn-sm btn-ghost" title="Ver detalle">' + App.icon('eye') + '</button></div></td>' +
+      '</tr>';
+    }
+
+    function renderUsers() {
+      var q = (qEl.value || '').trim().toLowerCase();
+      var fr = selRol.value, fe = estEl.value;
+      var rows = usuarios.filter(function (u) {
+        if (fr && u.rol !== fr) return false;
+        if (fe && u.estado !== fe) return false;
+        if (q) {
+          var hay = (u.nombre + ' ' + u.email + ' ' + u.unidad).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+      tbody.innerHTML = rows.length
+        ? rows.map(userRow).join('')
+        : '<tr><td colspan="6" class="center muted" style="padding:26px">Sin resultados para los filtros aplicados.</td></tr>';
+      var act = usuarios.filter(function (u) { return u.estado === 'Activo'; }).length;
+      document.getElementById('uCount').textContent = rows.length + ' de ' + usuarios.length + ' cuentas · ' + act + ' activas';
+    }
+
+    function reload() { usuarios = App.db.merge('usuarios', seed, 'email'); renderUsers(); }
+
+    qEl.addEventListener('input', renderUsers);
+    selRol.addEventListener('change', renderUsers);
+    estEl.addEventListener('change', renderUsers);
+
+    /* ---- Acción por fila: Editar ---- */
+    tbody.addEventListener('click', function (e) {
+      var eb = e.target.closest('.btn-edit');
+      if (!eb) return;
+      e.stopPropagation();
+      var email = eb.dataset.email;
+      var u = findUser(email);
+      if (!u) return;
+      App.formModal({
+        title: 'Editar usuario', subtitle: u.email, icon: 'shield', submitLabel: 'Guardar cambios', submitIcon: 'check',
+        fields: [
+          { name: 'nombre', label: 'Nombre completo', required: true, col: 2, value: u.nombre },
+          { name: 'rol', label: 'Rol', type: 'select', options: ROLES, required: true, value: u.rol },
+          { name: 'unidad', label: 'Unidad', value: u.unidad === '—' ? '' : u.unidad, placeholder: 'Ej. Unidad de Estadística' },
+          { name: 'estado', label: 'Estado', type: 'select', options: ESTADOS, value: u.estado }
+        ],
+        onSubmit: function (v, close) {
+          App.db.update('usuarios', 'email', email, { nombre: v.nombre, rol: v.rol, unidad: v.unidad || '—', estado: v.estado });
+          reload(); close(); App.toast('Usuario actualizado.');
+        }
+      });
+    });
+
+    /* ---- Nuevo usuario ---- */
+    document.getElementById('btnNuevo').addEventListener('click', function () {
+      App.formModal({
+        title: 'Nuevo usuario', subtitle: 'Crear una cuenta del sistema y asignar rol', icon: 'shield', submitLabel: 'Crear usuario', submitIcon: 'plus',
+        fields: [
+          { name: 'nombre', label: 'Nombre completo', required: true, col: 2, placeholder: 'Ej. José Ramón Discua' },
+          { name: 'email', label: 'Correo electrónico', type: 'email', required: true, col: 2, placeholder: 'usuario@ihcieti.gob.hn' },
+          { name: 'rol', label: 'Rol', type: 'select', options: ROLES, required: true },
+          { name: 'unidad', label: 'Unidad', placeholder: 'Ej. Dirección de Registro' },
+          { name: 'estado', label: 'Estado', type: 'select', options: ESTADOS, value: 'Activo' }
+        ],
+        onSubmit: function (v, close) {
+          App.db.add('usuarios', {
+            nombre: v.nombre, email: v.email, rol: v.rol, unidad: v.unidad || '—',
+            estado: v.estado, ultimoAcceso: 'recién creado'
+          });
+          reload(); close(); App.toast('Usuario creado.');
+        }
+      });
+    });
+
+    /* ---- Restablecer ---- */
+    document.getElementById('btnReset').addEventListener('click', function () {
+      App.modal({
+        title: 'Restablecer datos', subtitle: 'Se descartarán los cambios de esta demostración', icon: 'trash', size: 'sm',
+        body: '<p class="muted" style="margin:0">Las cuentas que agregaste o editaste en la demostración se eliminarán y volverá a mostrarse el listado original de usuarios. ¿Deseas continuar?</p>',
+        actions: [
+          { label: 'Cancelar', class: 'btn-ghost', onClick: function (close) { close(); } },
+          { label: 'Restablecer', class: 'btn-primary', icon: 'trash', onClick: function (close) { App.db.reset('usuarios'); reload(); close(); App.toast('Datos restablecidos al listado original.', { type: 'info' }); } }
+        ]
+      });
+    });
+
+    /* ---- Exportar (prototipo) ---- */
+    document.getElementById('btnUExport').addEventListener('click', function () {
+      var b = this; b.innerHTML = App.icon('check') + ' Generado';
+      App.toast('Listado de usuarios exportado (CSV).', { type: 'info' });
+      setTimeout(function () { b.innerHTML = App.icon('download') + ' Exportar'; }, 1600);
+    });
+
+    /* ---- Carga inicial de datos ---- */
     App.data('usuarios').then(function (d) {
       if (!d) return;
 
-      /* ---- Usuarios: filtros ---- */
-      var usuarios = d.usuarios || [];
-      var selRol = document.getElementById('uRol');
+      /* ---- Usuarios: semilla + filtro de roles ---- */
+      seed = d.usuarios || [];
       (d.roles || []).forEach(function (r) {
         selRol.appendChild(App.el('<option value="' + App.esc(r.nombre) + '">' + App.esc(r.nombre) + '</option>'));
       });
-
-      var tbody = document.getElementById('uBody');
-      var qEl = document.getElementById('uSearch');
-      var estEl = document.getElementById('uEstado');
-
-      function userRow(u) {
-        var rb = rolBadge[u.rol] || 'gray';
-        var dot = u.estado === 'Activo' ? 'dot-green' : 'dot-gray';
-        return '<tr>' +
-          '<td><div class="cell-lead"><div class="avatar ' + App.avatarClass(u.nombre) + '">' + App.esc(App.initials(u.nombre)) + '</div>' +
-            '<div><div class="t-primary">' + App.esc(u.nombre) + '</div><div class="muted tiny">' + App.esc(u.email) + '</div></div></div></td>' +
-          '<td class="muted">' + App.esc(u.unidad) + '</td>' +
-          '<td><span class="badge ' + rb + '">' + App.esc(u.rol) + '</span></td>' +
-          '<td><span class="status"><span class="dot ' + dot + '"></span>' + App.esc(u.estado) + '</span></td>' +
-          '<td class="mono muted tiny">' + App.esc(u.ultimoAcceso) + '</td>' +
-          '<td><div style="display:flex;gap:6px;justify-content:flex-end">' +
-            '<button class="btn btn-sm btn-ghost" title="Editar">' + App.icon('edit') + '</button>' +
-            '<button class="btn btn-sm btn-ghost" title="Ver detalle">' + App.icon('eye') + '</button></div></td>' +
-        '</tr>';
-      }
-
-      function renderUsers() {
-        var q = (qEl.value || '').trim().toLowerCase();
-        var fr = selRol.value, fe = estEl.value;
-        var rows = usuarios.filter(function (u) {
-          if (fr && u.rol !== fr) return false;
-          if (fe && u.estado !== fe) return false;
-          if (q) {
-            var hay = (u.nombre + ' ' + u.email + ' ' + u.unidad).toLowerCase();
-            if (hay.indexOf(q) === -1) return false;
-          }
-          return true;
-        });
-        tbody.innerHTML = rows.length
-          ? rows.map(userRow).join('')
-          : '<tr><td colspan="6" class="center muted" style="padding:26px">Sin resultados para los filtros aplicados.</td></tr>';
-        var act = usuarios.filter(function (u) { return u.estado === 'Activo'; }).length;
-        document.getElementById('uCount').textContent = rows.length + ' de ' + usuarios.length + ' cuentas · ' + act + ' activas';
-      }
-      qEl.addEventListener('input', renderUsers);
-      selRol.addEventListener('change', renderUsers);
-      estEl.addEventListener('change', renderUsers);
-      renderUsers();
+      reload();
 
       /* ---- Roles y permisos ---- */
       var rg = document.getElementById('rolesGrid');
@@ -215,16 +294,6 @@
       document.getElementById('audCount').textContent = (d.auditoria || []).length + ' eventos';
 
       App.reveal();
-    });
-
-    /* ---- Feedback de botones (prototipo) ---- */
-    document.getElementById('btnNuevo').addEventListener('click', function () {
-      var b = this; b.innerHTML = App.icon('check') + ' Formulario listo';
-      setTimeout(function () { b.innerHTML = App.icon('plus') + ' Nuevo usuario'; }, 1600);
-    });
-    document.getElementById('btnUExport').addEventListener('click', function () {
-      var b = this; b.innerHTML = App.icon('check') + ' Generado';
-      setTimeout(function () { b.innerHTML = App.icon('download') + ' Exportar'; }, 1600);
     });
   </script>
 </body>

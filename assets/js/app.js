@@ -249,11 +249,146 @@
     return o;
   }
 
+  /* ---------- Toast ---------- */
+  function toast(msg, opts) {
+    opts = opts || {};
+    var type = opts.type || 'success';
+    var host = document.querySelector('.toasts');
+    if (!host) { host = document.createElement('div'); host.className = 'toasts'; document.body.appendChild(host); }
+    var ic = type === 'success' ? 'check2' : (type === 'error' ? 'x' : 'bell');
+    var t = document.createElement('div');
+    t.className = 'toast ' + type;
+    t.innerHTML = '<span class="ti">' + icon(ic) + '</span><span>' + esc(msg) + '</span>';
+    host.appendChild(t);
+    setTimeout(function () { t.classList.add('show'); }, 12);
+    setTimeout(function () { t.classList.remove('show'); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 260); }, opts.dur || 2800);
+  }
+
+  /* ---------- Modal ---------- */
+  function modal(opts) {
+    opts = opts || {};
+    var back = document.createElement('div');
+    back.className = 'modal-backdrop';
+    var actions = (opts.actions || []).map(function (a, i) {
+      return '<button class="btn ' + (a.class || '') + '" data-act="' + i + '">' + (a.icon ? icon(a.icon) : '') + esc(a.label) + '</button>';
+    }).join('');
+    back.innerHTML = '<div class="modal ' + (opts.size || '') + '" role="dialog" aria-modal="true">' +
+      '<div class="modal-head">' + (opts.icon ? '<div class="mh-ic">' + icon(opts.icon) + '</div>' : '') +
+        '<div><div class="modal-title">' + esc(opts.title || '') + '</div>' +
+        (opts.subtitle ? '<div class="modal-sub">' + esc(opts.subtitle) + '</div>' : '') + '</div>' +
+        '<button class="modal-x" aria-label="Cerrar">' + icon('x') + '</button></div>' +
+      '<div class="modal-body"></div>' +
+      (actions ? '<div class="modal-foot">' + actions + '</div>' : '') + '</div>';
+    var bodyEl = back.querySelector('.modal-body');
+    if (typeof opts.body === 'string') bodyEl.innerHTML = opts.body;
+    else if (opts.body) bodyEl.appendChild(opts.body);
+    document.body.appendChild(back);
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { back.classList.add('show'); }, 12);
+    function close() {
+      back.classList.remove('show'); document.body.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+      setTimeout(function () { if (back.parentNode) back.parentNode.removeChild(back); }, 220);
+      if (opts.onClose) opts.onClose();
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    back.querySelector('.modal-x').addEventListener('click', close);
+    back.addEventListener('mousedown', function (e) { if (e.target === back) close(); });
+    document.addEventListener('keydown', onKey);
+    (opts.actions || []).forEach(function (a, i) {
+      var b = back.querySelector('[data-act="' + i + '"]');
+      if (b) b.addEventListener('click', function () { if (a.onClick) a.onClick(close, back); });
+    });
+    return { close: close, root: back, body: bodyEl };
+  }
+
+  /* ---------- Form modal ---------- */
+  function formModal(opts) {
+    opts = opts || {};
+    var fields = opts.fields || [];
+    var form = document.createElement('form');
+    form.className = 'form-grid';
+    form.setAttribute('novalidate', '');
+    fields.forEach(function (f) {
+      if (f.type === 'section') { var s = document.createElement('div'); s.className = 'form-section'; s.textContent = f.label; form.appendChild(s); return; }
+      var wrap = document.createElement('div');
+      wrap.className = 'form-field col-' + (f.col || 1);
+      wrap.setAttribute('data-name', f.name);
+      var id = 'f_' + f.name;
+      var ctrl;
+      if (f.type === 'textarea') ctrl = '<textarea id="' + id + '" class="form-control" placeholder="' + esc(f.placeholder || '') + '">' + esc(f.value || '') + '</textarea>';
+      else if (f.type === 'select') ctrl = '<select id="' + id + '" class="form-control">' + (f.options || []).map(function (o) {
+        var v = typeof o === 'string' ? o : o.value, l = typeof o === 'string' ? o : o.label;
+        return '<option value="' + esc(v) + '"' + (String(f.value) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>';
+      }).join('') + '</select>';
+      else ctrl = '<input id="' + id + '" type="' + (f.type || 'text') + '" class="form-control" placeholder="' + esc(f.placeholder || '') + '" value="' + esc(f.value == null ? '' : f.value) + '">';
+      wrap.innerHTML = '<label for="' + id + '">' + esc(f.label) + (f.required ? ' <span class="req">*</span>' : '') + '</label>' + ctrl + (f.help ? '<span class="form-help">' + esc(f.help) + '</span>' : '');
+      form.appendChild(wrap);
+    });
+    function submit(close) {
+      var values = {}, ok = true, firstBad = null;
+      fields.forEach(function (f) {
+        if (f.type === 'section') return;
+        var wrap = form.querySelector('[data-name="' + f.name + '"]');
+        var ctrl = wrap.querySelector('.form-control');
+        var val = (ctrl.value || '').trim();
+        values[f.name] = val;
+        wrap.classList.remove('error');
+        if (f.required && !val) { ok = false; wrap.classList.add('error'); if (!firstBad) firstBad = ctrl; }
+      });
+      if (!ok) { if (firstBad) firstBad.focus(); toast('Completá los campos obligatorios.', { type: 'error' }); return; }
+      if (opts.onSubmit) opts.onSubmit(values, close);
+    }
+    var m = modal({
+      title: opts.title, subtitle: opts.subtitle, icon: opts.icon || 'edit', size: opts.size || '',
+      body: form,
+      actions: [
+        { label: 'Cancelar', class: 'btn-ghost', onClick: function (close) { close(); } },
+        { label: opts.submitLabel || 'Guardar', class: 'btn-primary', icon: opts.submitIcon || 'check', onClick: function (close) { submit(close); } },
+      ],
+    });
+    form.addEventListener('submit', function (e) { e.preventDefault(); submit(m.close); });
+    setTimeout(function () { var f0 = form.querySelector('.form-control'); if (f0) f0.focus(); }, 80);
+    return m;
+  }
+
+  /* ---------- Mini-DB: semilla (txt) + overlay persistente (localStorage) ---------- */
+  var DBK = 'ihcieti.db.';
+  function _ov(name) { try { return JSON.parse(localStorage.getItem(DBK + name)) || { add: [], upd: {}, del: [] }; } catch (e) { return { add: [], upd: {}, del: [] }; } }
+  function _save(name, o) { try { localStorage.setItem(DBK + name, JSON.stringify(o)); } catch (e) {} }
+  var db = {
+    merge: function (name, seed, idKey) {
+      idKey = idKey || 'id'; var o = _ov(name);
+      var base = (seed || []).filter(function (r) { return o.del.indexOf(r[idKey]) < 0; })
+        .map(function (r) { var p = o.upd[r[idKey]]; return p ? Object.assign({}, r, p) : r; });
+      return o.add.concat(base);
+    },
+    add: function (name, rec) { var o = _ov(name); o.add.unshift(rec); _save(name, o); return rec; },
+    update: function (name, idKey, id, patch) {
+      var o = _ov(name), inAdd = false;
+      o.add.forEach(function (r) { if (r[idKey] === id) { Object.assign(r, patch); inAdd = true; } });
+      if (!inAdd) o.upd[id] = Object.assign({}, o.upd[id] || {}, patch);
+      _save(name, o);
+    },
+    remove: function (name, idKey, id) {
+      var o = _ov(name), i = -1;
+      o.add.forEach(function (r, idx) { if (r[idKey] === id) i = idx; });
+      if (i >= 0) o.add.splice(i, 1); else o.del.push(id);
+      _save(name, o);
+    },
+    reset: function (name) {
+      if (name) localStorage.removeItem(DBK + name);
+      else Object.keys(localStorage).forEach(function (k) { if (k.indexOf(DBK) === 0) localStorage.removeItem(k); });
+    },
+    nextId: function (prefix) { return prefix + '-' + String(Date.now()).slice(-5); },
+  };
+
   window.App = {
     icon: icon, data: data, num: num, pct: pct, countUp: countUp, reveal: autoReveal,
     el: el, esc: esc, avatarClass: avatarClass, initials: initials,
     PALETTE: PALETTE, apex: function (opts) { return merge(apexBase(), opts || {}); },
     NAV: NAV, brandGlyph: brandGlyph,
+    toast: toast, modal: modal, formModal: formModal, db: db,
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildShell);

@@ -18,6 +18,7 @@
       <div class="spacer"></div>
       <div class="wrap-tools">
         <div class="field hide-sm"><span id="icCal"></span><span class="mono" style="font-size:12.5px;color:var(--ink)">2026</span></div>
+        <button class="btn btn-ghost" id="btnReset" title="Restablecer la cola de validación"><span id="icReset"></span> Restablecer</button>
         <button class="btn btn-primary" id="btnExport"><span id="icDl"></span> Exportar</button>
       </div>
     </div>
@@ -70,6 +71,7 @@
   <script>
     document.getElementById('icCal').innerHTML = App.icon('calendar');
     document.getElementById('icDl').innerHTML = App.icon('download');
+    document.getElementById('icReset').innerHTML = App.icon('trash');
 
     var ACCENT = {
       teal:  ['#0FA9A0', '#E6F6F4'],
@@ -142,14 +144,64 @@
         tooltip: { y: { formatter: function (v) { return v + ' proyectos'; } } }
       })).render();
 
-      /* ---- Cola de validación ---- */
+      /* ---- Cola de validación (acciones simuladas) ---- */
       var vl = document.getElementById('valList');
       var sectorBadge = { 'Público': 'navy', 'Privado': 'teal', 'Independiente': 'amber' };
-      d.validacion.forEach(function (v) {
-        vl.appendChild(App.el(
-          '<div class="row"><div class="avatar ' + App.avatarClass(v.nombre) + '">' + App.initials(v.nombre) + '</div>' +
-          '<div class="txt"><b>' + v.nombre + '</b><p>' + v.institucion + ' · <span class="badge ' + (sectorBadge[v.sector] || 'gray') + '">' + v.sector + '</span></p></div>' +
-          '<button class="btn btn-sm btn-primary">Validar</button></div>'));
+      var valSeed = (d.validacion || []).map(function (v, i) { return Object.assign({ _vid: 'val-' + i }, v); });
+      var valQueue = valSeed.slice();
+
+      function renderVal() {
+        vl.innerHTML = '';
+        if (!valQueue.length) {
+          vl.appendChild(App.el('<p class="muted tiny" style="margin:10px 2px 4px">No hay perfiles pendientes de validación.</p>'));
+          return;
+        }
+        valQueue.forEach(function (v) {
+          vl.appendChild(App.el(
+            '<div class="row" data-vid="' + App.esc(v._vid) + '">' +
+            '<div class="avatar ' + App.avatarClass(v.nombre) + '">' + App.esc(App.initials(v.nombre)) + '</div>' +
+            '<div class="txt"><b>' + App.esc(v.nombre) + '</b><p>' + App.esc(v.institucion) + ' · <span class="badge ' + (sectorBadge[v.sector] || 'gray') + '">' + App.esc(v.sector) + '</span></p></div>' +
+            '<button class="btn btn-sm btn-primary btn-validate" data-vid="' + App.esc(v._vid) + '">Validar</button></div>'));
+        });
+      }
+      renderVal();
+
+      vl.addEventListener('click', function (e) {
+        var b = e.target.closest('.btn-validate');
+        if (!b) return;
+        e.stopPropagation();
+        var vid = b.dataset.vid;
+        var row = vl.querySelector('.row[data-vid="' + vid + '"]');
+        valQueue = valQueue.filter(function (v) { return v._vid !== vid; });
+        App.toast('Perfil verificado y publicado.');
+        if (!row) { if (!valQueue.length) renderVal(); return; }
+        b.disabled = true;
+        row.style.overflow = 'hidden';
+        row.style.maxHeight = row.offsetHeight + 'px';
+        row.style.transition = 'opacity .26s ease, transform .26s ease, max-height .3s ease .04s, padding .3s ease .04s, border-color .2s ease';
+        requestAnimationFrame(function () {
+          row.style.opacity = '0';
+          row.style.transform = 'translateX(10px)';
+          row.style.maxHeight = '0';
+          row.style.paddingTop = '0';
+          row.style.paddingBottom = '0';
+          row.style.borderColor = 'transparent';
+        });
+        setTimeout(function () {
+          if (!valQueue.length) { renderVal(); return; }
+          if (row.parentNode) row.parentNode.removeChild(row);
+        }, 340);
+      });
+
+      document.getElementById('btnReset').addEventListener('click', function () {
+        App.modal({
+          title: 'Restablecer la cola', subtitle: 'Se restauran los perfiles pendientes de la demostración', icon: 'trash', size: 'sm',
+          body: '<p class="muted" style="margin:0">Los perfiles que validaste durante la demostración volverán a la cola de validación. ¿Deseas continuar?</p>',
+          actions: [
+            { label: 'Cancelar', class: 'btn-ghost', onClick: function (close) { close(); } },
+            { label: 'Restablecer', class: 'btn-primary', icon: 'trash', onClick: function (close) { valQueue = valSeed.slice(); renderVal(); close(); App.toast('Cola de validación restablecida.', { type: 'info' }); } }
+          ]
+        });
       });
 
       /* ---- Actividad ---- */

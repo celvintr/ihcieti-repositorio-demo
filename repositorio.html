@@ -17,6 +17,7 @@
       </div>
       <div class="spacer"></div>
       <div class="wrap-tools">
+        <button class="btn btn-ghost" id="btnReset" title="Restablecer datos de la demostración"><span id="icReset"></span> Restablecer</button>
         <button class="btn btn-primary" id="btnSubir"><span id="icPlus"></span> Subir documento</button>
       </div>
     </div>
@@ -64,11 +65,7 @@
     document.getElementById('icPlus').innerHTML = App.icon('plus');
     document.getElementById('icSearch').innerHTML = App.icon('search');
     document.getElementById('icEmpty').innerHTML = App.icon('search');
-
-    document.getElementById('btnSubir').addEventListener('click', function () {
-      var b = this; b.innerHTML = App.icon('check') + ' Carga iniciada';
-      setTimeout(function () { b.innerHTML = App.icon('plus') + ' Subir documento'; }, 1600);
-    });
+    document.getElementById('icReset').innerHTML = App.icon('trash');
 
     /* ---- helpers de página ---- */
     var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -91,18 +88,34 @@
       green: ['#2FA36B', 'rgba(47,163,107,.13)']
     };
 
-    App.data('repositorio').then(function (d) {
-      if (!d || !d.documentos) return;
-      var docs = d.documentos, s = d.stats || {};
+    /* catálogos para el formulario de carga */
+    var TIPOS_DOC = ['Informe final', 'Informe de avance', 'Artículo', 'Dataset', 'Protocolo', 'Patente'];
+    var FORMATOS  = ['PDF', 'CSV', 'DOCX', 'XLSX'];
+    var AREAS     = ['Salud', 'Agrícola', 'Tecnológica', 'Ambiental', 'Energética', 'Social', 'Industrial'];
 
-      /* ---------- KPIs ---------- */
+    /* ---- estado + referencias ---- */
+    var seed = [], docs = [], rows = [], stats = {};
+    var kpiWrap = document.getElementById('kpis'), tbody = document.getElementById('rows');
+    var qEl = document.getElementById('q'), fTipo = document.getElementById('fTipo'), fArea = document.getElementById('fArea'), emptyEl = document.getElementById('empty');
+
+    function reload() { docs = App.db.merge('repositorio', seed, 'titulo'); renderKpis(); populateFilters(); renderRows(); }
+    function docByTitulo(t) { for (var i = 0; i < docs.length; i++) if (String(docs[i].titulo) === String(t)) return docs[i]; return {}; }
+    function countTipo(list, tipo) { return list.filter(function (x) { return x.tipo === tipo; }).length; }
+    function sumDesc(list) { return list.reduce(function (a, x) { return a + (Number(x.descargas) || 0); }, 0); }
+
+    /* ---------- KPIs (re-renderizables: base institucional + variación de la demo) ---------- */
+    function renderKpis() {
+      var addedDocs = Math.max(0, docs.length - seed.length);
+      var addedData = Math.max(0, countTipo(docs, 'Dataset') - countTipo(seed, 'Dataset'));
+      var addedPat  = Math.max(0, countTipo(docs, 'Patente') - countTipo(seed, 'Patente'));
+      var addedDl   = Math.max(0, sumDesc(docs) - sumDesc(seed));
       var kpis = [
-        { label: 'Documentos', value: s.documentos || docs.length, icon: 'file',     accent: 'teal',  cap: 'registrados en el repositorio' },
-        { label: 'Datasets',   value: s.datasets || 0,             icon: 'database', accent: 'green', cap: 'conjuntos de datos abiertos' },
-        { label: 'Patentes',   value: s.patentes || 0,             icon: 'award',    accent: 'amber', cap: 'solicitudes y registros' },
-        { label: 'Descargas',  value: s.descargas || 0,            icon: 'download', accent: 'navy',  cap: 'acumuladas en el período' }
+        { label: 'Documentos', value: (stats.documentos || seed.length) + addedDocs, icon: 'file',     accent: 'teal',  cap: 'registrados en el repositorio' },
+        { label: 'Datasets',   value: (stats.datasets || 0) + addedData,             icon: 'database', accent: 'green', cap: 'conjuntos de datos abiertos' },
+        { label: 'Patentes',   value: (stats.patentes || 0) + addedPat,              icon: 'award',    accent: 'amber', cap: 'solicitudes y registros' },
+        { label: 'Descargas',  value: (stats.descargas || 0) + addedDl,              icon: 'download', accent: 'navy',  cap: 'acumuladas en el período' }
       ];
-      var kpiWrap = document.getElementById('kpis');
+      kpiWrap.innerHTML = '';
       kpis.forEach(function (k, i) {
         var a = ACC[k.accent] || ACC.teal;
         var card = App.el(
@@ -115,20 +128,28 @@
         App.countUp(card.querySelector('.kpi-value'), k.value, { dur: 1000 });
       });
       App.reveal(kpiWrap);
+    }
 
-      /* ---------- Poblar selects con valores presentes ---------- */
-      var tipos = [], areas = [];
-      docs.forEach(function (x) {
-        if (x.tipo && tipos.indexOf(x.tipo) < 0) tipos.push(x.tipo);
-        if (x.area && areas.indexOf(x.area) < 0) areas.push(x.area);
-      });
-      tipos.sort(); areas.sort();
-      var fTipo = document.getElementById('fTipo'), fArea = document.getElementById('fArea');
-      tipos.forEach(function (t) { fTipo.appendChild(App.el('<option value="' + App.esc(t) + '">' + App.esc(t) + '</option>')); });
-      areas.forEach(function (a) { fArea.appendChild(App.el('<option value="' + App.esc(a) + '">' + App.esc(a) + '</option>')); });
+    /* ---------- Selects poblados con los valores presentes (preservando selección) ---------- */
+    function uniqueSorted(field) {
+      var out = [];
+      docs.forEach(function (x) { if (x[field] && out.indexOf(x[field]) < 0) out.push(x[field]); });
+      return out.sort();
+    }
+    function rebuildSelect(sel, allLabel, vals) {
+      var cur = sel.value;
+      sel.innerHTML = '<option value="">' + allLabel + '</option>';
+      vals.forEach(function (v) { sel.appendChild(App.el('<option value="' + App.esc(v) + '">' + App.esc(v) + '</option>')); });
+      sel.value = vals.indexOf(cur) > -1 ? cur : '';
+    }
+    function populateFilters() {
+      rebuildSelect(fTipo, 'Todos los tipos', uniqueSorted('tipo'));
+      rebuildSelect(fArea, 'Todas las áreas', uniqueSorted('area'));
+    }
 
-      /* ---------- Filas de la tabla ---------- */
-      var tbody = document.getElementById('rows');
+    /* ---------- Filas de la tabla (re-renderizable) ---------- */
+    function renderRows() {
+      tbody.innerHTML = '';
       docs.forEach(function (doc) {
         var fmt = FMT[doc.formato] || FMT_DEF;
         var aBadge = AREA_BADGE[doc.area] || 'gray';
@@ -153,38 +174,83 @@
           '</tr>');
         tr.dataset.tipo = doc.tipo || '';
         tr.dataset.area = doc.area || '';
+        tr.dataset.titulo = doc.titulo || '';
         tr.dataset.q = ((doc.titulo || '') + ' ' + (doc.proyecto || '') + ' ' + (doc.autor || '')).toLowerCase();
         tbody.appendChild(tr);
       });
+      rows = Array.prototype.slice.call(tbody.children);
+      applyFilter();
+    }
 
-      /* ---------- Descarga simulada ---------- */
-      tbody.addEventListener('click', function (e) {
-        var btn = e.target.closest ? e.target.closest('.btnDl') : null;
-        if (!btn || btn.disabled) return;
-        btn.disabled = true;
-        btn.innerHTML = App.icon('clock') + ' Descargando…';
-        setTimeout(function () { btn.disabled = false; btn.innerHTML = App.icon('download') + ' Descargar'; }, 1500);
+    /* ---------- Filtro en vivo ---------- */
+    function applyFilter() {
+      var q = qEl.value.trim().toLowerCase(), t = fTipo.value, a = fArea.value, shown = 0;
+      rows.forEach(function (r) {
+        var ok = (!t || r.dataset.tipo === t) && (!a || r.dataset.area === a) && (!q || r.dataset.q.indexOf(q) > -1);
+        r.style.display = ok ? '' : 'none';
+        if (ok) shown++;
       });
+      emptyEl.style.display = shown ? 'none' : '';
+    }
+    qEl.addEventListener('input', applyFilter);
+    fTipo.addEventListener('change', applyFilter);
+    fArea.addEventListener('change', applyFilter);
 
-      /* ---------- Filtro en vivo ---------- */
-      var qEl = document.getElementById('q');
-      var emptyEl = document.getElementById('empty');
-      var rows = Array.prototype.slice.call(tbody.children);
+    /* ---------- Descarga simulada: registra y persiste el contador ---------- */
+    tbody.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.btnDl') : null;
+      if (!btn || btn.disabled) return;
+      e.stopPropagation();
+      var tr = btn.closest('tr'), titulo = tr.dataset.titulo;
+      btn.disabled = true;
+      btn.innerHTML = App.icon('clock') + ' Descargando…';
+      setTimeout(function () {
+        var d = docByTitulo(titulo);
+        App.db.update('repositorio', 'titulo', titulo, { descargas: (Number(d.descargas) || 0) + 1 });
+        reload();
+        App.toast('Descarga registrada. Se actualizó el contador.');
+      }, 1200);
+    });
 
-      function applyFilter() {
-        var q = qEl.value.trim().toLowerCase();
-        var t = fTipo.value, a = fArea.value, shown = 0;
-        rows.forEach(function (r) {
-          var ok = (!t || r.dataset.tipo === t) && (!a || r.dataset.area === a) && (!q || r.dataset.q.indexOf(q) > -1);
-          r.style.display = ok ? '' : 'none';
-          if (ok) shown++;
-        });
-        emptyEl.style.display = shown ? 'none' : '';
-      }
-      qEl.addEventListener('input', applyFilter);
-      fTipo.addEventListener('change', applyFilter);
-      fArea.addEventListener('change', applyFilter);
+    /* ---------- Subir documento ---------- */
+    document.getElementById('btnSubir').addEventListener('click', function () {
+      App.formModal({
+        title: 'Subir documento', subtitle: 'Registrar un documento en el repositorio nacional', icon: 'folder', submitLabel: 'Subir', submitIcon: 'plus',
+        fields: [
+          { name: 'titulo', label: 'Título del documento', required: true, col: 2, placeholder: 'Ej. Informe final — Diagnóstico de suelos' },
+          { name: 'proyecto', label: 'Proyecto asociado', placeholder: 'PRY-2026-XXX' },
+          { name: 'tipo', label: 'Tipo de documento', type: 'select', options: TIPOS_DOC, required: true },
+          { name: 'formato', label: 'Formato', type: 'select', options: FORMATOS },
+          { name: 'area', label: 'Área de conocimiento', type: 'select', options: AREAS },
+          { name: 'autor', label: 'Autor o responsable', placeholder: 'Ej. J.R. Aguilar' }
+        ],
+        onSubmit: function (v, close) {
+          App.db.add('repositorio', {
+            titulo: v.titulo, proyecto: v.proyecto || '—', tipo: v.tipo, formato: v.formato || 'PDF',
+            tamano: '—', fecha: '2026-04-15', autor: v.autor || '—', descargas: 0, area: v.area || 'General'
+          });
+          reload(); close(); App.toast('Documento cargado al repositorio.');
+        }
+      });
+    });
 
+    /* ---------- Restablecer ---------- */
+    document.getElementById('btnReset').addEventListener('click', function () {
+      App.modal({
+        title: 'Restablecer datos', subtitle: 'Se descartarán los documentos agregados en esta demostración', icon: 'trash', size: 'sm',
+        body: '<p class="muted" style="margin:0">Los documentos que subiste y los contadores de descarga modificados en la demostración se eliminarán y volverá a mostrarse el repositorio original. ¿Deseas continuar?</p>',
+        actions: [
+          { label: 'Cancelar', class: 'btn-ghost', onClick: function (close) { close(); } },
+          { label: 'Restablecer', class: 'btn-primary', icon: 'trash', onClick: function (close) { App.db.reset('repositorio'); reload(); close(); App.toast('Datos restablecidos al repositorio original.', { type: 'info' }); } }
+        ]
+      });
+    });
+
+    /* ---------- Arranque ---------- */
+    App.data('repositorio').then(function (d) {
+      if (!d || !d.documentos) return;
+      seed = d.documentos; stats = d.stats || {};
+      reload();
       App.reveal();
     });
   </script>

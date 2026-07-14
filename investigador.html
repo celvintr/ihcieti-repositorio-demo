@@ -73,6 +73,14 @@
     var AREA_BADGE   = { 'Salud': 'coral', 'Agrícola': 'green', 'Tecnológica': 'sky', 'Ambiental': 'teal', 'Energética': 'amber', 'Social': 'violet', 'Industrial': 'navy' };
     var EST_BADGE    = { 'Activo': 'green', 'En ejecución': 'teal', 'Finalizado': 'navy', 'Formulación': 'amber', 'Suspendido': 'gray' };
     var EST_BAR      = { 'Activo': 'green', 'En ejecución': '', 'Finalizado': 'navy', 'Formulación': 'amber', 'Suspendido': 'coral' };
+    var GRADOS       = ['Doctorado', 'Maestría', 'Licenciatura', 'Especialidad', 'Técnico'];
+
+    /* ---- estado ---- */
+    var seed = [], arr = [], p = null, pubChart = null;
+    var id = new URLSearchParams(location.search).get('id') || 'INV-0001';
+    var proyectosData = null, proyectosLoaded = false;
+
+    function byId(list, wanted) { for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(wanted)) return list[i]; return null; }
 
     /* serie de publicaciones por año, creciente, que suma ~total */
     function pubSeries(total) {
@@ -86,21 +94,18 @@
 
     function dlItem(k, v) { return '<div><div class="k">' + App.esc(k) + '</div><div class="v">' + App.esc(v) + '</div></div>'; }
 
-    App.data('investigadores').then(function (inv) {
-      if (!inv || !inv.investigadores || !inv.investigadores.length) return;
-      var list = inv.investigadores;
-      var id = new URLSearchParams(location.search).get('id') || 'INV-0001';
-      var p = list.filter(function (x) { return x.id === id; })[0] || list[0];
-
-      /* migas y subtítulo dinámicos */
+    /* ---- render: subtítulo y migas ---- */
+    function renderHead() {
       var tt = document.querySelector('.topbar-title'); if (tt) tt.textContent = p.nombre;
       document.getElementById('pgSub').textContent =
         'Ficha completa de ' + p.nombre + ' — producción científica, indicadores y proyectos vinculados en el Registro Nacional CTI.';
+    }
 
-      /* ---- 2) Encabezado de identidad ---- */
+    /* ---- render: encabezado de identidad ---- */
+    function renderProfile() {
       document.getElementById('profileCard').innerHTML =
         '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
-          '<div class="avatar lg ' + App.avatarClass(p.nombre) + '">' + App.initials(p.nombre) + '</div>' +
+          '<div class="avatar lg ' + App.avatarClass(p.nombre) + '">' + App.esc(App.initials(p.nombre)) + '</div>' +
           '<div style="min-width:0">' +
             '<h2 style="font-size:21px;line-height:1.15">' + App.esc(p.nombre) + '</h2>' +
             '<p class="muted" style="margin:5px 0 11px;font-size:13.5px">' + App.esc(p.cargo) + ' · ' + App.esc(p.institucion) + '</p>' +
@@ -115,8 +120,10 @@
             '<div style="margin-top:9px"><span class="badge outline">' + App.esc(p.region) + '</span></div>' +
           '</div>' +
         '</div>';
+    }
 
-      /* ---- 3) Statline ---- */
+    /* ---- render: statline ---- */
+    function renderStatline() {
       document.getElementById('statCard').innerHTML =
         '<div class="statline">' +
           '<div class="s"><div class="n">' + App.num(p.publicaciones) + '</div><div class="l">Publicaciones</div></div>' +
@@ -124,10 +131,15 @@
           '<div class="s"><div class="n">' + App.num(p.proyectos) + '</div><div class="l">Proyectos</div></div>' +
           '<div class="s"><div class="n">' + App.num(p.hindex) + '</div><div class="l">Índice h</div></div>' +
         '</div>';
+    }
 
-      /* ---- 4a) Producción científica (bar) ---- */
+    /* ---- render: producción científica (bar) ---- */
+    function renderChart() {
+      var host = document.getElementById('chPub');
+      if (pubChart) { try { pubChart.destroy(); } catch (e) {} pubChart = null; }
+      host.innerHTML = '';
       var ps = pubSeries(p.publicaciones);
-      new ApexCharts(document.getElementById('chPub'), App.apex({
+      pubChart = new ApexCharts(host, App.apex({
         chart: { type: 'bar', height: 300 },
         series: [{ name: 'Publicaciones', data: ps.vals }],
         xaxis: { categories: ps.years },
@@ -135,9 +147,12 @@
         colors: ['#0FA9A0'],
         dataLabels: { enabled: true, offsetY: -18, style: { fontFamily: "'JetBrains Mono'", fontSize: '11px', colors: ['#16242F'] } },
         tooltip: { y: { formatter: function (v) { return v + ' publicaciones'; } } }
-      })).render();
+      }));
+      pubChart.render();
+    }
 
-      /* ---- 4b) Datos del perfil ---- */
+    /* ---- render: datos del perfil ---- */
+    function renderPerfilDl() {
       document.getElementById('perfilDl').innerHTML =
         dlItem('Disciplina', p.disciplina) +
         dlItem('Grado académico', p.grado) +
@@ -145,58 +160,119 @@
         '<div><div class="k">ORCID</div><div class="v mono">' + App.esc(p.orcid) + '</div></div>' +
         '<div><div class="k">Correo</div><div class="v"><a href="mailto:' + App.esc(p.email) + '" style="color:var(--teal-700)">' + App.esc(p.email) + '</a></div></div>' +
         dlItem('Sector', p.sector);
+    }
 
-      App.reveal();
-
-      /* ---- 5) Proyectos vinculados ---- */
-      App.data('proyectos').then(function (pr) {
-        var body = document.getElementById('pryBody');
-        var sub = document.getElementById('pryCount');
-        if (!pr || !pr.proyectos) {
+    /* ---- render: proyectos vinculados ---- */
+    function renderProjects() {
+      var body = document.getElementById('pryBody');
+      var sub = document.getElementById('pryCount');
+      if (!p) return;
+      if (!proyectosData || !proyectosData.proyectos) {
+        if (proyectosLoaded) {
           body.innerHTML = '<div class="card-body"><div class="banner demo">' + App.icon('database') + ' No se pudieron cargar los proyectos vinculados.</div></div>';
-          App.reveal(); return;
+          App.reveal();
         }
-        var mine = pr.proyectos.filter(function (x) { return x.ip === p.nombre; });
-        var participacion = false;
-        if (!mine.length) { mine = pr.proyectos.slice(0, 3); participacion = true; }
-        sub.textContent = participacion
-          ? (mine.length + ' proyectos · participación')
-          : (mine.length + ' proyectos como investigador principal');
+        return;
+      }
+      var mine = proyectosData.proyectos.filter(function (x) { return x.ip === p.nombre; });
+      var participacion = false;
+      if (!mine.length) { mine = proyectosData.proyectos.slice(0, 3); participacion = true; }
+      sub.textContent = participacion
+        ? (mine.length + ' proyectos · participación')
+        : (mine.length + ' proyectos como investigador principal');
 
-        var rows = mine.map(function (x) {
-          var href = 'proyecto.html?id=' + encodeURIComponent(x.id);
-          return '<tr class="t-linkrow" data-href="' + href + '">' +
-            '<td><span class="badge outline mono">' + App.esc(x.id) + '</span></td>' +
-            '<td class="t-primary"><a href="' + href + '">' + App.esc(x.nombre) + '</a></td>' +
-            '<td><span class="badge ' + (AREA_BADGE[x.area] || 'gray') + '">' + App.esc(x.area) + '</span></td>' +
-            '<td><span class="badge ' + (EST_BADGE[x.estado] || 'gray') + '">' + App.esc(x.estado) + '</span></td>' +
-            '<td><div style="display:flex;align-items:center;gap:10px">' +
-              '<div class="progress"><div class="bar ' + (EST_BAR[x.estado] || '') + '" style="width:0"></div></div>' +
-              '<span class="num" style="min-width:34px">' + x.avance + '%</span></div></td>' +
-          '</tr>';
-        }).join('');
+      var rows = mine.map(function (x) {
+        var href = 'proyecto.html?id=' + encodeURIComponent(x.id);
+        return '<tr class="t-linkrow" data-href="' + href + '">' +
+          '<td><span class="badge outline mono">' + App.esc(x.id) + '</span></td>' +
+          '<td class="t-primary"><a href="' + href + '">' + App.esc(x.nombre) + '</a></td>' +
+          '<td><span class="badge ' + (AREA_BADGE[x.area] || 'gray') + '">' + App.esc(x.area) + '</span></td>' +
+          '<td><span class="badge ' + (EST_BADGE[x.estado] || 'gray') + '">' + App.esc(x.estado) + '</span></td>' +
+          '<td><div style="display:flex;align-items:center;gap:10px">' +
+            '<div class="progress"><div class="bar ' + (EST_BAR[x.estado] || '') + '" style="width:0"></div></div>' +
+            '<span class="num" style="min-width:34px">' + x.avance + '%</span></div></td>' +
+        '</tr>';
+      }).join('');
 
-        body.innerHTML =
-          '<div class="table-wrap"><table class="table"><thead><tr>' +
-            '<th>Código</th><th>Proyecto</th><th>Área</th><th>Estado</th><th>Avance</th>' +
-          '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+      body.innerHTML =
+        '<div class="table-wrap"><table class="table"><thead><tr>' +
+          '<th>Código</th><th>Proyecto</th><th>Área</th><th>Estado</th><th>Avance</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 
-        body.querySelectorAll('tr.t-linkrow').forEach(function (tr) {
-          tr.addEventListener('click', function (e) { if (e.target.tagName !== 'A') location.href = tr.dataset.href; });
-        });
-        requestAnimationFrame(function () {
-          setTimeout(function () {
-            body.querySelectorAll('.bar').forEach(function (b, i) { b.style.width = mine[i].avance + '%'; });
-          }, 150);
-        });
-        App.reveal();
+      body.querySelectorAll('tr.t-linkrow').forEach(function (tr) {
+        tr.addEventListener('click', function (e) { if (e.target.tagName !== 'A') location.href = tr.dataset.href; });
+      });
+      requestAnimationFrame(function () {
+        setTimeout(function () {
+          body.querySelectorAll('.bar').forEach(function (b, i) { b.style.width = mine[i].avance + '%'; });
+        }, 150);
+      });
+      App.reveal();
+    }
+
+    /* ---- render integral del perfil ---- */
+    function renderAll() {
+      if (!p) return;
+      renderHead(); renderProfile(); renderStatline(); renderChart(); renderPerfilDl();
+      App.reveal();
+    }
+
+    /* ---- carga / recarga (refleja ediciones y altas del listado) ---- */
+    function reload() {
+      arr = App.db.merge('investigadores', seed, 'id');
+      var found = byId(arr, id);
+      if (found) p = found; else if (!p) p = arr[0];
+      if (!p) return;
+      id = p.id;
+      renderAll();
+      renderProjects();
+    }
+
+    /* ---- botón Editar ---- */
+    document.getElementById('btnEdit').addEventListener('click', function () {
+      if (!p) return;
+      App.formModal({
+        title: 'Editar perfil', subtitle: 'Actualizar los datos del investigador registrado', icon: 'edit', size: 'lg',
+        submitLabel: 'Guardar cambios', submitIcon: 'check',
+        fields: [
+          { name: 'nombre', label: 'Nombre completo', required: true, col: 2, value: p.nombre },
+          { name: 'cargo', label: 'Cargo', value: p.cargo, placeholder: 'Ej. Investigadora Principal' },
+          { name: 'institucion', label: 'Institución de adscripción', required: true, col: 2, value: p.institucion },
+          { name: 'disciplina', label: 'Disciplina', value: p.disciplina, placeholder: 'Ej. Biotecnología' },
+          { name: 'grado', label: 'Grado académico', type: 'select', options: GRADOS, value: p.grado },
+          { name: 'region', label: 'Departamento', value: p.region, placeholder: 'Ej. Francisco Morazán' },
+          { name: 'email', label: 'Correo electrónico', type: 'email', col: 2, value: p.email, placeholder: 'usuario@institucion.hn' },
+          { name: 'publicaciones', label: 'Publicaciones', type: 'number', value: p.publicaciones },
+          { name: 'patentes', label: 'Patentes', type: 'number', value: p.patentes }
+        ],
+        onSubmit: function (v, close) {
+          App.db.update('investigadores', 'id', id, {
+            nombre: v.nombre, cargo: v.cargo, institucion: v.institucion,
+            disciplina: v.disciplina, grado: v.grado, region: v.region, email: v.email,
+            publicaciones: Number(v.publicaciones) || 0, patentes: Number(v.patentes) || 0
+          });
+          reload(); close(); App.toast('Perfil actualizado.');
+        }
       });
     });
 
-    /* ---- feedback de botones (prototipo) ---- */
+    /* ---- botón Exportar CV (simulado) ---- */
     document.getElementById('btnCv').addEventListener('click', function () {
       var b = this; b.innerHTML = App.icon('check') + ' CV generado';
+      App.toast('CV exportado (PDF).', { type: 'info' });
       setTimeout(function () { b.innerHTML = App.icon('download') + ' Exportar CV'; }, 1600);
+    });
+
+    /* ---- carga inicial ---- */
+    App.data('investigadores').then(function (d) {
+      if (!d || !d.investigadores || !d.investigadores.length) return;
+      seed = d.investigadores;
+      reload();
+    });
+
+    App.data('proyectos').then(function (pr) {
+      proyectosLoaded = true; proyectosData = pr;
+      renderProjects();
     });
   </script>
 </body>
