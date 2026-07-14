@@ -1,0 +1,25 @@
+{
+  "permanentes": [
+    { "codigo": "IND-P-01", "nombre": "Investigadores activos en el registro nacional", "unidad": "personas", "periodo": "2026", "valor": 1284, "meta": 1300, "responsable": "Dirección de Registro", "fuente": "Directorio Nacional", "formula": "Conteo de investigadores con perfil verificado", "tendencia": [940, 1060, 1180, 1284] },
+    { "codigo": "IND-P-02", "nombre": "Proyectos de innovación financiados", "unidad": "proyectos", "periodo": "2026", "valor": 342, "meta": 360, "responsable": "Dirección de Proyectos", "fuente": "Módulo de Proyectos", "formula": "Conteo de proyectos con financiamiento aprobado", "tendencia": [244, 286, 318, 342] },
+    { "codigo": "IND-P-03", "nombre": "Inversión nacional en I+D respecto al PIB", "unidad": "% PIB", "periodo": "2026", "valor": 0.11, "meta": 0.15, "responsable": "Unidad de Estadística", "fuente": "SEFIN / IHCIETI", "formula": "Gasto en I+D / PIB", "tendencia": [0.07, 0.08, 0.09, 0.11] },
+    { "codigo": "IND-P-04", "nombre": "Publicaciones científicas indexadas", "unidad": "artículos", "periodo": "2026", "valor": 486, "meta": 500, "responsable": "Unidad de Estadística", "fuente": "Scopus / directorio", "formula": "Conteo anual de publicaciones indexadas", "tendencia": [360, 402, 441, 486] },
+    { "codigo": "IND-P-05", "nombre": "Personal de educación media capacitado en CTI", "unidad": "docentes", "periodo": "2026", "valor": 1740, "meta": 2000, "responsable": "Dirección de Formación", "fuente": "Programas de formación", "formula": "Suma de docentes capacitados en el período", "tendencia": [980, 1240, 1520, 1740] },
+    { "codigo": "IND-P-06", "nombre": "Instituciones vinculadas al ecosistema", "unidad": "instituciones", "periodo": "2026", "valor": 64, "meta": 70, "responsable": "Dirección de Vinculación", "fuente": "Registro institucional", "formula": "Conteo de instituciones con convenio activo", "tendencia": [42, 51, 58, 64] },
+    { "codigo": "IND-P-07", "nombre": "Patentes solicitadas a nivel nacional", "unidad": "solicitudes", "periodo": "2026", "valor": 27, "meta": 30, "responsable": "Unidad de Propiedad Intelectual", "fuente": "DIGEPIH", "formula": "Conteo anual de solicitudes de patente", "tendencia": [14, 18, 22, 27] },
+    { "codigo": "IND-P-08", "nombre": "Mujeres en proyectos de investigación", "unidad": "%", "periodo": "2026", "valor": 44, "meta": 50, "responsable": "Unidad de Género", "fuente": "Directorio / Proyectos", "formula": "Investigadoras / total de investigadores", "tendencia": [36, 39, 42, 44] }
+  ],
+  "temporales": [
+    { "codigo": "IND-T-11", "nombre": "Productores capacitados en biofertilizantes", "proyecto": "PRY-2026-014", "unidad": "personas", "periodo": "2026-T1", "valor": 320, "meta": 800, "avance": 40, "responsable": "C. Zelaya" },
+    { "codigo": "IND-T-12", "nombre": "Muestras genómicas secuenciadas", "proyecto": "PRY-2026-009", "unidad": "muestras", "periodo": "2026-T1", "valor": 1160, "meta": 2000, "avance": 58, "responsable": "F. Osorio" },
+    { "codigo": "IND-T-13", "nombre": "Comunidades con microrred instalada", "proyecto": "PRY-2025-121", "unidad": "comunidades", "periodo": "2026-T1", "valor": 2, "meta": 3, "avance": 67, "responsable": "É. Palma" },
+    { "codigo": "IND-T-14", "nombre": "Estudiantes usando el tutor inteligente", "proyecto": "PRY-2026-031", "unidad": "estudiantes", "periodo": "2026-T1", "valor": 1400, "meta": 4000, "avance": 35, "responsable": "M.J. Cárcamo" },
+    { "codigo": "IND-T-15", "nombre": "Caficultores atendidos con diagnóstico rápido", "proyecto": "PRY-2025-054", "unidad": "personas", "periodo": "2026-T1", "valor": 915, "meta": 1500, "avance": 61, "responsable": "K. Discua" },
+    { "codigo": "IND-T-16", "nombre": "Teleconsultas realizadas", "proyecto": "PRY-2026-005", "unidad": "consultas", "periodo": "2026-T1", "valor": 1450, "meta": 5000, "avance": 29, "responsable": "S. Villatoro" }
+  ],
+  "comparativo": {
+    "categories": ["2022", "2023", "2024", "2025", "2026"],
+    "publicaciones": [305, 360, 402, 441, 486],
+    "patentes": [10, 14, 18, 22, 27]
+  }
+}

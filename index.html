@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingresar · Repositorio Nacional de Ciencia, Tecnología e Innovación</title>
+  <meta name="description" content="Repositorio Nacional de Ciencia, Tecnología e Innovación — IHCIETI, Honduras.">
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <style>
+    /* login-only atmospheric touches */
+    .netnode{fill:#0FA9A0}
+    .netpulse{transform-box:fill-box;transform-origin:center;animation:pulse 3.4s ease-in-out infinite}
+    @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+    .netline{stroke:rgba(120,200,195,.35);stroke-width:1}
+    @media(prefers-reduced-motion:reduce){.netpulse{animation:none}}
+    .stars{position:absolute;inset:0}
+    .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#5FE6DA;opacity:.5;animation:tw 4s ease-in-out infinite}
+    @keyframes tw{0%,100%{opacity:.15}50%{opacity:.8}}
+  </style>
+</head>
+<body>
+  <div class="login">
+    <!-- HERO -->
+    <div class="login-hero">
+      <div class="stars" aria-hidden="true">
+        <i style="left:18%;top:22%"></i><i style="left:64%;top:14%;animation-delay:1s"></i>
+        <i style="left:82%;top:40%;animation-delay:2s"></i><i style="left:30%;top:64%;animation-delay:.6s"></i>
+        <i style="left:73%;top:74%;animation-delay:1.6s"></i><i style="left:46%;top:34%;animation-delay:2.4s"></i>
+      </div>
+      <!-- signature network motif -->
+      <svg class="net" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g class="netline">
+          <line x1="120" y1="140" x2="300" y2="90"/><line x1="300" y1="90" x2="470" y2="180"/>
+          <line x1="120" y1="140" x2="200" y2="360"/><line x1="200" y1="360" x2="470" y2="180"/>
+          <line x1="200" y1="360" x2="420" y2="440"/><line x1="470" y1="180" x2="420" y2="440"/>
+          <line x1="420" y1="440" x2="300" y2="640"/><line x1="200" y1="360" x2="300" y2="640"/>
+          <line x1="300" y1="640" x2="120" y2="560"/><line x1="120" y1="140" x2="120" y2="560"/>
+          <line x1="420" y1="440" x2="520" y2="600"/><line x1="300" y1="640" x2="520" y2="600"/>
+        </g>
+        <g class="netnode">
+          <circle class="netpulse" cx="120" cy="140" r="6"/><circle class="netpulse" cx="300" cy="90" r="8" style="animation-delay:.5s"/>
+          <circle class="netpulse" cx="470" cy="180" r="7" style="animation-delay:1s"/><circle class="netpulse" cx="200" cy="360" r="6" style="animation-delay:1.4s"/>
+          <circle class="netpulse" cx="420" cy="440" r="8" style="animation-delay:.9s"/><circle class="netpulse" cx="300" cy="640" r="7" style="animation-delay:1.8s"/>
+          <circle class="netpulse" cx="120" cy="560" r="5" style="animation-delay:2.2s"/><circle class="netpulse" cx="520" cy="600" r="6" style="animation-delay:1.2s"/>
+        </g>
+      </svg>
+
+      <div class="brand" style="position:relative;z-index:2">
+        <span id="brandGlyph"></span>
+        <div class="brand-txt">
+          <span class="brand-name" style="font-size:16px">Repositorio Nacional CTI</span>
+          <span class="brand-sub">IHCIETI · Honduras</span>
+        </div>
+      </div>
+
+      <div class="hero-mid">
+        <div class="eyebrow" style="color:#5FE6DA">Observatorio Nacional de Ciencia y Tecnología</div>
+        <h1>Una red nacional para la <span class="hl">ciencia, la tecnología</span> y la innovación.</h1>
+        <p>Directorio de investigadores, proyectos de innovación, indicadores institucionales e informes oficiales — en una sola plataforma.</p>
+        <div class="hstats">
+          <div><div class="n">1,284</div><div class="l">Investigadores</div></div>
+          <div><div class="n">342</div><div class="l">Proyectos</div></div>
+          <div><div class="n">76</div><div class="l">Indicadores</div></div>
+        </div>
+      </div>
+
+      <div class="foot">Prototipo de demostración desarrollado por HonduWeb · honduweb.net</div>
+    </div>
+
+    <!-- PANEL -->
+    <div class="login-panel">
+      <div class="login-card">
+        <div class="eyebrow">Acceso institucional</div>
+        <h2>Iniciar sesión</h2>
+        <p class="lead">Ingrese con su cuenta institucional para acceder al repositorio.</p>
+
+        <button class="msbtn" onclick="entrar()">
+          <span class="ms-logo"><i></i><i></i><i></i><i></i></span>
+          Ingresar con Microsoft 365
+        </button>
+
+        <div class="login-or">o con correo institucional</div>
+
+        <form class="login-form" onsubmit="entrar();return false;">
+          <label for="email">Correo</label>
+          <input id="email" class="inp" type="email" placeholder="usuario@ihcieti.gob.hn" value="mvelasquez@ihcieti.gob.hn">
+          <label for="pwd">Contraseña</label>
+          <input id="pwd" class="inp" type="password" placeholder="••••••••" value="demo">
+          <button class="btn btn-primary" type="submit" style="width:100%;padding:12px">Entrar al repositorio</button>
+        </form>
+
+        <p class="login-legal">
+          Autenticación federada mediante <b>Microsoft Entra ID</b> con control de acceso basado en roles (RBAC).
+          Este es un prototipo visual con datos de demostración; no requiere credenciales reales.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.getElementById('brandGlyph').innerHTML = App.brandGlyph(34);
+    function entrar(){ window.location.href = 'dashboard.html'; }
+  </script>
+</body>
+</html>

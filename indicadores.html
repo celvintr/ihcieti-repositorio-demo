@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Indicadores Institucionales · Repositorio Nacional CTI</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="indicadores" data-title="Indicadores Institucionales">
+  <main class="content">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Análisis</div>
+        <h1 class="page-title">Indicadores Institucionales</h1>
+        <p class="page-sub">Indicadores permanentes y temporales del Observatorio, con período, fórmula y comparación histórica.</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="wrap-tools">
+        <div class="field hide-sm"><span id="icCal"></span><span class="mono" style="font-size:12.5px;color:var(--ink)">2026</span></div>
+        <button class="btn btn-primary" id="btnNew"><span id="icPlus"></span> Nuevo indicador</button>
+      </div>
+    </div>
+
+    <!-- Comparativo histórico + resumen -->
+    <div class="grid g3" style="margin-bottom:18px">
+      <div class="card col-2 reveal">
+        <div class="card-head">
+          <h3>Comparativo histórico</h3><span class="sub">2022 – 2026</span>
+          <div class="tools"><span class="badge teal"><span class="d"></span> Publicaciones indexadas</span><span class="badge navy"><span class="d"></span> Patentes solicitadas</span></div>
+        </div>
+        <div class="card-body"><div id="chComp" class="chart"></div></div>
+      </div>
+
+      <div class="card reveal">
+        <div class="card-head"><h3>Resumen</h3></div>
+        <div class="card-body">
+          <div class="statline" style="margin-bottom:2px">
+            <div class="s"><div class="n" id="rTotal">0</div><div class="l">Total indicadores</div></div>
+            <div class="s"><div class="n" id="rPerm">0</div><div class="l">Permanentes</div></div>
+            <div class="s"><div class="n" id="rTemp">0</div><div class="l">Temporales</div></div>
+          </div>
+          <div style="height:1px;background:var(--line-2);margin:18px 0"></div>
+          <div class="meter-row">
+            <div class="lbl">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px">
+                <span style="font-size:12.5px;color:var(--muted);font-weight:500">Cumplimiento promedio de metas</span>
+                <span class="mono" style="font-size:20px;font-weight:600;color:var(--ink)" id="rCumpl">0%</span>
+              </div>
+              <div class="progress"><div class="bar green" id="rBar" style="width:0"></div></div>
+            </div>
+          </div>
+          <div class="banner" style="margin-top:18px"><span id="bnIc"></span> Metas alineadas al Plan Nacional de Ciencia, Tecnología e Innovación.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Selector de tipo -->
+    <div class="utabs" style="margin-bottom:18px">
+      <div class="utab active" data-tab="perm">Permanentes</div>
+      <div class="utab" data-tab="temp">Temporales</div>
+    </div>
+
+    <!-- Indicadores permanentes -->
+    <div id="panelPerm">
+      <div class="toolbar" style="margin-bottom:14px">
+        <span class="tiny muted" id="notePerm"></span>
+        <div class="spacer"></div>
+        <span class="badge outline">Actualizado al cierre de 2026</span>
+      </div>
+      <div class="grid g2" id="gridPerm"></div>
+    </div>
+
+    <!-- Indicadores temporales -->
+    <div id="panelTemp" style="display:none">
+      <div class="toolbar" style="margin-bottom:14px">
+        <span class="tiny muted" id="noteTemp"></span>
+        <div class="spacer"></div>
+        <span class="badge outline">Vinculados a proyectos activos</span>
+      </div>
+      <div class="card reveal">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Indicador</th>
+                <th>Proyecto</th>
+                <th>Valor / Meta</th>
+                <th>Avance</th>
+                <th>Responsable</th>
+              </tr>
+            </thead>
+            <tbody id="tempBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="assets/vendor/apexcharts.min.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    /* ---- Totales institucionales del registro (muestra representativa abajo) ---- */
+    var N_TOTAL = 76, N_PERM = 32, N_TEMP = 44;
+
+    document.getElementById('icCal').innerHTML = App.icon('calendar');
+    document.getElementById('icPlus').innerHTML = App.icon('plus');
+    document.getElementById('bnIc').innerHTML = App.icon('target');
+
+    /* formatea enteros y decimales sin redondear (p. ej. 0.11 % PIB) */
+    function fmt(n) {
+      return Number.isInteger(n)
+        ? App.num(n)
+        : Number(n).toLocaleString('es-HN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    /* color según nivel de cumplimiento */
+    function levelColor(p) { return p >= 90 ? 'green' : (p >= 75 ? 'amber' : 'coral'); }
+
+    App.data('indicadores').then(function (d) {
+      if (!d) return;
+      var perm = d.permanentes || [], temp = d.temporales || [], comp = d.comparativo || {};
+
+      /* ---- Comparativo histórico (líneas, doble eje) ---- */
+      new ApexCharts(document.getElementById('chComp'), App.apex({
+        chart: { type: 'line', height: 308 },
+        series: [
+          { name: 'Publicaciones indexadas', data: comp.publicaciones || [] },
+          { name: 'Patentes solicitadas', data: comp.patentes || [] }
+        ],
+        colors: ['#0FA9A0', '#17416B'],
+        stroke: { curve: 'smooth', width: 3 },
+        markers: { size: 0, hover: { size: 6 } },
+        xaxis: { categories: comp.categories || [] },
+        yaxis: [
+          { seriesName: 'Publicaciones indexadas',
+            title: { text: 'Publicaciones', style: { color: '#8496A6', fontSize: '11px', fontWeight: 600, fontFamily: "'Inter'" } },
+            labels: { style: { colors: '#8496A6', fontSize: '11px' }, formatter: function (v) { return Math.round(v); } } },
+          { opposite: true, seriesName: 'Patentes solicitadas',
+            title: { text: 'Patentes', style: { color: '#8496A6', fontSize: '11px', fontWeight: 600, fontFamily: "'Inter'" } },
+            labels: { style: { colors: '#8496A6', fontSize: '11px' }, formatter: function (v) { return Math.round(v); } } }
+        ],
+        legend: { show: false },
+        tooltip: { shared: true, intersect: false }
+      })).render();
+
+      /* ---- Resumen ---- */
+      var avg = perm.length
+        ? Math.round(perm.reduce(function (a, p) { return a + (p.valor / p.meta); }, 0) / perm.length * 100)
+        : 0;
+      App.countUp(document.getElementById('rTotal'), N_TOTAL, { dur: 1000 });
+      App.countUp(document.getElementById('rPerm'), N_PERM, { dur: 1000 });
+      App.countUp(document.getElementById('rTemp'), N_TEMP, { dur: 1000 });
+      App.countUp(document.getElementById('rCumpl'), avg, { suffix: '%', dur: 1100 });
+      var rbar = document.getElementById('rBar');
+      requestAnimationFrame(function () { setTimeout(function () { rbar.style.width = avg + '%'; }, 220); });
+
+      document.getElementById('notePerm').textContent =
+        'Mostrando ' + perm.length + ' de ' + N_PERM + ' indicadores permanentes del registro.';
+      document.getElementById('noteTemp').textContent =
+        'Mostrando ' + temp.length + ' de ' + N_TEMP + ' indicadores temporales vinculados a proyectos.';
+
+      /* ---- Permanentes (tarjetas con sparkline) ---- */
+      var gridPerm = document.getElementById('gridPerm');
+      perm.forEach(function (p, i) {
+        var cumpl = Math.round(p.valor / p.meta * 100);
+        var barW = Math.min(100, cumpl);
+        var col = levelColor(cumpl);
+        var card = App.el(
+          '<div class="card reveal">' +
+            '<div class="card-body">' +
+              '<div style="display:flex;align-items:center;gap:8px;margin-bottom:11px">' +
+                '<span class="badge teal mono">' + App.esc(p.codigo) + '</span>' +
+                '<span class="mono tiny muted" style="margin-left:auto">' + App.esc(p.periodo) + '</span>' +
+              '</div>' +
+              '<h3 style="font-size:14px;font-weight:600;line-height:1.32;min-height:37px;color:var(--ink)">' + App.esc(p.nombre) + '</h3>' +
+              '<div style="display:flex;align-items:baseline;gap:8px;margin:14px 0 12px">' +
+                '<span class="mono" style="font-size:26px;font-weight:600;color:var(--ink);letter-spacing:-.02em">' + fmt(p.valor) + '</span>' +
+                '<span class="mono muted" style="font-size:12.5px">/ ' + fmt(p.meta) + ' ' + App.esc(p.unidad) + '</span>' +
+                '<span class="badge ' + col + '" style="margin-left:auto">' + cumpl + '%</span>' +
+              '</div>' +
+              '<div class="progress"><div class="bar ' + col + '" style="width:0"></div></div>' +
+              '<div class="sp" style="margin:6px -4px 0"></div>' +
+              '<div class="tiny muted" style="margin-top:8px;border-top:1px solid var(--line-2);padding-top:10px;line-height:1.65">' +
+                '<div><span style="color:var(--muted-2)">Responsable</span> · ' + App.esc(p.responsable) + '</div>' +
+                '<div><span style="color:var(--muted-2)">Fuente</span> · ' + App.esc(p.fuente) + '</div>' +
+                '<div style="margin-top:2px"><span style="color:var(--muted-2)">Fórmula</span> · ' + App.esc(p.formula) + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>');
+        gridPerm.appendChild(card);
+
+        new ApexCharts(card.querySelector('.sp'), App.apex({
+          chart: { type: 'line', height: 42, sparkline: { enabled: true } },
+          series: [{ name: p.codigo, data: p.tendencia || [] }],
+          stroke: { width: 2, curve: 'smooth' },
+          colors: ['#0FA9A0'],
+          tooltip: { y: { title: { formatter: function () { return ''; } }, formatter: function (v) { return fmt(v) + ' ' + p.unidad; } } }
+        })).render();
+
+        var bar = card.querySelector('.bar');
+        requestAnimationFrame(function () { setTimeout(function () { bar.style.width = barW + '%'; }, 140 + i * 70); });
+      });
+
+      /* ---- Temporales (tabla) ---- */
+      var tbody = document.getElementById('tempBody');
+      temp.forEach(function (t, i) {
+        var col = t.avance >= 60 ? 'green' : (t.avance >= 40 ? 'amber' : 'coral');
+        var tr = App.el(
+          '<tr>' +
+            '<td><span class="badge teal mono">' + App.esc(t.codigo) + '</span></td>' +
+            '<td><div class="t-primary">' + App.esc(t.nombre) + '</div>' +
+              '<div class="tiny muted">' + App.esc(t.unidad) + ' · ' + App.esc(t.periodo) + '</div></td>' +
+            '<td><a class="mono" href="proyecto.html?id=' + encodeURIComponent(t.proyecto) + '" style="color:var(--teal-700);font-size:12.5px">' + App.esc(t.proyecto) + '</a></td>' +
+            '<td class="num">' + App.num(t.valor) + ' / ' + App.num(t.meta) + '</td>' +
+            '<td><div style="display:flex;align-items:center;gap:10px">' +
+                '<div class="progress" style="width:104px;min-width:104px"><div class="bar ' + col + '" style="width:0"></div></div>' +
+                '<span class="mono" style="font-size:12px;color:var(--ink);font-weight:600">' + t.avance + '%</span></div></td>' +
+            '<td><div class="cell-lead">' +
+                '<div class="avatar ' + App.avatarClass(t.responsable) + '" style="width:28px;height:28px;font-size:11px;border-radius:8px">' + App.initials(t.responsable) + '</div>' +
+                '<span style="font-size:12.5px">' + App.esc(t.responsable) + '</span></div></td>' +
+          '</tr>');
+        tbody.appendChild(tr);
+        var bar = tr.querySelector('.bar');
+        requestAnimationFrame(function () { setTimeout(function () { bar.style.width = t.avance + '%'; }, 160 + i * 60); });
+      });
+
+      App.reveal();
+    });
+
+    /* ---- Cambio de pestañas Permanentes / Temporales ---- */
+    document.querySelectorAll('.utab').forEach(function (t) {
+      t.addEventListener('click', function () {
+        document.querySelectorAll('.utab').forEach(function (x) { x.classList.remove('active'); });
+        t.classList.add('active');
+        var isPerm = t.dataset.tab === 'perm';
+        document.getElementById('panelPerm').style.display = isPerm ? '' : 'none';
+        document.getElementById('panelTemp').style.display = isPerm ? 'none' : '';
+      });
+    });
+
+    /* ---- Botón nuevo indicador (demo) ---- */
+    document.getElementById('btnNew').addEventListener('click', function () {
+      var b = this; b.innerHTML = App.icon('check') + ' Registrado';
+      setTimeout(function () { b.innerHTML = App.icon('plus') + ' Nuevo indicador'; }, 1600);
+    });
+  </script>
+</body>
+</html>

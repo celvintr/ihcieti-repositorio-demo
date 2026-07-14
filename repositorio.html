@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repositorio Documental · Repositorio Nacional CTI</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="repositorio" data-title="Repositorio Documental">
+  <main class="content">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Registro</div>
+        <h1 class="page-title">Repositorio Documental</h1>
+        <p class="page-sub">Documentos, datasets, patentes y protocolos derivados de los proyectos nacionales.</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="wrap-tools">
+        <button class="btn btn-primary" id="btnSubir"><span id="icPlus"></span> Subir documento</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="grid g4" id="kpis" style="margin-bottom:18px"></div>
+
+    <!-- Filtros -->
+    <div class="toolbar">
+      <div class="field grow"><span id="icSearch"></span><input id="q" placeholder="Buscar por título, proyecto o autor…"></div>
+      <select class="field" id="fTipo">
+        <option value="">Todos los tipos</option>
+      </select>
+      <select class="field" id="fArea">
+        <option value="">Todas las áreas</option>
+      </select>
+    </div>
+
+    <!-- Tabla -->
+    <div class="card reveal">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Documento</th>
+              <th>Tipo</th>
+              <th>Área</th>
+              <th>Formato</th>
+              <th class="right">Tamaño</th>
+              <th>Fecha</th>
+              <th class="right">Descargas</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="card-note" style="display:none"><span id="icEmpty"></span> No se encontraron documentos que coincidan con los criterios seleccionados.</div>
+    </div>
+  </main>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    /* ---- íconos de encabezado / filtros (independientes de los datos) ---- */
+    document.getElementById('icPlus').innerHTML = App.icon('plus');
+    document.getElementById('icSearch').innerHTML = App.icon('search');
+    document.getElementById('icEmpty').innerHTML = App.icon('search');
+
+    document.getElementById('btnSubir').addEventListener('click', function () {
+      var b = this; b.innerHTML = App.icon('check') + ' Carga iniciada';
+      setTimeout(function () { b.innerHTML = App.icon('plus') + ' Subir documento'; }, 1600);
+    });
+
+    /* ---- helpers de página ---- */
+    var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    function fmtFecha(s) { if (!s) return '—'; var p = String(s).split('-'); return (+p[2] || 1) + ' ' + MES[(+p[1] || 1) - 1] + ' ' + p[0]; }
+
+    var AREA_BADGE = { 'Salud': 'coral', 'Agrícola': 'green', 'Tecnológica': 'sky', 'Ambiental': 'teal', 'Energética': 'amber', 'Social': 'violet', 'Industrial': 'navy' };
+
+    /* formato → badge + ícono del cuadrito + color del cuadrito */
+    var FMT = {
+      'PDF':  { badge: 'coral', ic: 'file',     bg: 'rgba(228,97,75,.12)',  fg: '#B23A26' },
+      'CSV':  { badge: 'green', ic: 'database', bg: 'rgba(47,163,107,.13)', fg: '#1F7A4E' },
+      'DOCX': { badge: 'sky',   ic: 'book',     bg: 'rgba(62,147,214,.13)', fg: '#2A6FA8' }
+    };
+    var FMT_DEF = { badge: 'gray', ic: 'book', bg: '#EEF2F6', fg: '#5E7183' };
+
+    var ACC = {
+      teal:  ['#0FA9A0', '#E6F6F4'],
+      navy:  ['#17416B', 'rgba(23,65,107,.10)'],
+      amber: ['#E0A43B', 'rgba(224,164,59,.14)'],
+      green: ['#2FA36B', 'rgba(47,163,107,.13)']
+    };
+
+    App.data('repositorio').then(function (d) {
+      if (!d || !d.documentos) return;
+      var docs = d.documentos, s = d.stats || {};
+
+      /* ---------- KPIs ---------- */
+      var kpis = [
+        { label: 'Documentos', value: s.documentos || docs.length, icon: 'file',     accent: 'teal',  cap: 'registrados en el repositorio' },
+        { label: 'Datasets',   value: s.datasets || 0,             icon: 'database', accent: 'green', cap: 'conjuntos de datos abiertos' },
+        { label: 'Patentes',   value: s.patentes || 0,             icon: 'award',    accent: 'amber', cap: 'solicitudes y registros' },
+        { label: 'Descargas',  value: s.descargas || 0,            icon: 'download', accent: 'navy',  cap: 'acumuladas en el período' }
+      ];
+      var kpiWrap = document.getElementById('kpis');
+      kpis.forEach(function (k, i) {
+        var a = ACC[k.accent] || ACC.teal;
+        var card = App.el(
+          '<div class="kpi reveal" style="--accent:' + a[0] + ';--accent-050:' + a[1] + ';animation-delay:' + (i * 60) + 'ms">' +
+            '<div class="kpi-top"><div><div class="kpi-label">' + k.label + '</div>' +
+              '<div class="kpi-value">0</div></div>' +
+              '<div class="kpi-ic">' + App.icon(k.icon) + '</div></div>' +
+            '<div class="kpi-foot"><span class="cap">' + k.cap + '</span></div></div>');
+        kpiWrap.appendChild(card);
+        App.countUp(card.querySelector('.kpi-value'), k.value, { dur: 1000 });
+      });
+      App.reveal(kpiWrap);
+
+      /* ---------- Poblar selects con valores presentes ---------- */
+      var tipos = [], areas = [];
+      docs.forEach(function (x) {
+        if (x.tipo && tipos.indexOf(x.tipo) < 0) tipos.push(x.tipo);
+        if (x.area && areas.indexOf(x.area) < 0) areas.push(x.area);
+      });
+      tipos.sort(); areas.sort();
+      var fTipo = document.getElementById('fTipo'), fArea = document.getElementById('fArea');
+      tipos.forEach(function (t) { fTipo.appendChild(App.el('<option value="' + App.esc(t) + '">' + App.esc(t) + '</option>')); });
+      areas.forEach(function (a) { fArea.appendChild(App.el('<option value="' + App.esc(a) + '">' + App.esc(a) + '</option>')); });
+
+      /* ---------- Filas de la tabla ---------- */
+      var tbody = document.getElementById('rows');
+      docs.forEach(function (doc) {
+        var fmt = FMT[doc.formato] || FMT_DEF;
+        var aBadge = AREA_BADGE[doc.area] || 'gray';
+        var tr = App.el(
+          '<tr>' +
+            '<td>' +
+              '<div class="cell-lead">' +
+                '<div class="tl-ic" style="background:' + fmt.bg + ';color:' + fmt.fg + '">' + App.icon(fmt.ic) + '</div>' +
+                '<div style="min-width:0">' +
+                  '<div class="t-primary" style="line-height:1.35">' + App.esc(doc.titulo) + '</div>' +
+                  '<div class="muted tiny">' + App.esc(doc.proyecto) + ' · ' + App.esc(doc.autor) + '</div>' +
+                '</div>' +
+              '</div>' +
+            '</td>' +
+            '<td><span class="badge">' + App.esc(doc.tipo) + '</span></td>' +
+            '<td><span class="badge ' + aBadge + '">' + App.esc(doc.area) + '</span></td>' +
+            '<td><span class="badge ' + fmt.badge + '">' + App.esc(doc.formato) + '</span></td>' +
+            '<td class="right"><span class="num muted">' + App.esc(doc.tamano) + '</span></td>' +
+            '<td><span class="mono muted tiny nowrap">' + fmtFecha(doc.fecha) + '</span></td>' +
+            '<td class="right"><span class="num">' + App.num(doc.descargas || 0) + '</span></td>' +
+            '<td class="right"><button class="btn btn-sm btn-primary btnDl">' + App.icon('download') + ' Descargar</button></td>' +
+          '</tr>');
+        tr.dataset.tipo = doc.tipo || '';
+        tr.dataset.area = doc.area || '';
+        tr.dataset.q = ((doc.titulo || '') + ' ' + (doc.proyecto || '') + ' ' + (doc.autor || '')).toLowerCase();
+        tbody.appendChild(tr);
+      });
+
+      /* ---------- Descarga simulada ---------- */
+      tbody.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('.btnDl') : null;
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        btn.innerHTML = App.icon('clock') + ' Descargando…';
+        setTimeout(function () { btn.disabled = false; btn.innerHTML = App.icon('download') + ' Descargar'; }, 1500);
+      });
+
+      /* ---------- Filtro en vivo ---------- */
+      var qEl = document.getElementById('q');
+      var emptyEl = document.getElementById('empty');
+      var rows = Array.prototype.slice.call(tbody.children);
+
+      function applyFilter() {
+        var q = qEl.value.trim().toLowerCase();
+        var t = fTipo.value, a = fArea.value, shown = 0;
+        rows.forEach(function (r) {
+          var ok = (!t || r.dataset.tipo === t) && (!a || r.dataset.area === a) && (!q || r.dataset.q.indexOf(q) > -1);
+          r.style.display = ok ? '' : 'none';
+          if (ok) shown++;
+        });
+        emptyEl.style.display = shown ? 'none' : '';
+      }
+      qEl.addEventListener('input', applyFilter);
+      fTipo.addEventListener('change', applyFilter);
+      fArea.addEventListener('change', applyFilter);
+
+      App.reveal();
+    });
+  </script>
+</body>
+</html>

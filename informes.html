@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Informes de Avance y Cumplimiento · Repositorio Nacional CTI</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="informes" data-title="Informes de Avance y Cumplimiento">
+  <main class="content">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Análisis</div>
+        <h1 class="page-title">Informes de Avance y Cumplimiento</h1>
+        <p class="page-sub">Generación, seguimiento y evaluación de informes institucionales sobre el avance de proyectos y el cumplimiento de metas del ecosistema nacional de CTI.</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="wrap-tools">
+        <button class="btn btn-primary" id="btnGen"><span id="icGen"></span> Generar informe</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="grid g4" id="kpis" style="margin-bottom:18px"></div>
+
+    <!-- Row: cumplimiento por área + informes por tipo -->
+    <div class="grid g3" style="margin-bottom:18px">
+      <div class="card col-2 reveal">
+        <div class="card-head">
+          <h3>Cumplimiento por área de innovación</h3><span class="sub">Ejecución real vs. plan</span>
+          <div class="tools"><span class="badge outline"><span class="d" style="background:var(--muted-2)"></span> Plan 100%</span></div>
+        </div>
+        <div class="card-body"><div id="chArea" class="chart"></div></div>
+      </div>
+      <div class="card reveal">
+        <div class="card-head"><h3>Informes por tipo</h3></div>
+        <div class="card-body"><div id="chTipo" class="chart"></div><div class="legend" id="tipoLegend"></div></div>
+      </div>
+    </div>
+
+    <!-- Row: historial -->
+    <div class="grid" style="margin-bottom:18px">
+      <div class="card reveal">
+        <div class="card-head">
+          <h3>Historial de informes</h3><span class="sub" id="histCount"></span>
+          <div class="tools">
+            <select class="field" id="fEstado" style="padding:7px 30px 7px 11px">
+              <option value="">Todos los estados</option>
+              <option value="Generado">Generado</option>
+              <option value="Borrador">Borrador</option>
+              <option value="Programado">Programado</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Identificador</th>
+                  <th>Informe</th>
+                  <th>Tipo</th>
+                  <th>Alcance</th>
+                  <th>Período</th>
+                  <th>Ejecución</th>
+                  <th>Estado</th>
+                  <th>Fecha</th>
+                  <th class="right">Exportar</th>
+                </tr>
+              </thead>
+              <tbody id="histBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-note"><span id="icNote"></span> Los informes en estado <b>Borrador</b> y <b>Programado</b> no se contabilizan en los indicadores oficiales hasta su emisión.</div>
+      </div>
+    </div>
+  </main>
+
+  <script src="assets/vendor/apexcharts.min.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.getElementById('icGen').innerHTML = App.icon('file');
+    document.getElementById('icNote').innerHTML = App.icon('shield');
+
+    var ACCENT = {
+      teal:  ['#0FA9A0', '#E6F6F4'],
+      navy:  ['#17416B', 'rgba(23,65,107,.10)'],
+      amber: ['#E0A43B', 'rgba(224,164,59,.14)'],
+      green: ['#2FA36B', 'rgba(47,163,107,.13)']
+    };
+
+    App.data('informes').then(function (d) {
+      if (!d) return;
+      var r = d.resumen;
+
+      /* ---- KPIs ---- */
+      var kpiWrap = document.getElementById('kpis');
+      var KPIS = [
+        { label: 'Informes generados', value: r.generados, suffix: '', icon: 'file',  accent: 'teal',  dir: 'up',   delta: '12', cap: 'vs. período anterior' },
+        { label: 'Borradores',         value: r.borradores, suffix: '', icon: 'edit',  accent: 'amber', dir: 'flat', delta: '',   cap: 'Pendientes de revisión' },
+        { label: 'Programados',        value: r.programados, suffix: '', icon: 'clock', accent: 'navy',  dir: 'flat', delta: '',   cap: 'Próximos a emitir' },
+        { label: 'Cumplimiento promedio', value: r.cumplimientoPromedio, suffix: '%', icon: 'target', accent: 'green', dir: 'up', delta: '4', cap: 'Meta institucional ≥ 85%' }
+      ];
+      KPIS.forEach(function (k, i) {
+        var a = ACCENT[k.accent] || ACCENT.teal;
+        var dcls = k.dir === 'up' ? 'up' : (k.dir === 'down' ? 'down' : 'flat');
+        var dic  = k.dir === 'up' ? 'arrowUp' : (k.dir === 'down' ? 'arrowDown' : 'dot');
+        var card = App.el(
+          '<div class="kpi reveal" style="--accent:' + a[0] + ';--accent-050:' + a[1] + ';animation-delay:' + (i * 60) + 'ms">' +
+            '<div class="kpi-top"><div><div class="kpi-label">' + App.esc(k.label) + '</div>' +
+              '<div class="kpi-value">0</div></div>' +
+              '<div class="kpi-ic">' + App.icon(k.icon) + '</div></div>' +
+            '<div class="kpi-foot"><span class="delta ' + dcls + '">' + App.icon(dic) + (k.delta ? k.delta + '%' : '—') + '</span>' +
+              '<span class="cap">' + App.esc(k.cap) + '</span></div></div>');
+        kpiWrap.appendChild(card);
+        App.countUp(card.querySelector('.kpi-value'), k.value, { suffix: k.suffix || '', dur: 1000 });
+      });
+      App.reveal(kpiWrap);
+
+      /* ---- Cumplimiento por área (bar distributed + línea de plan) ---- */
+      var ca = d.cumplimientoPorArea;
+      new ApexCharts(document.getElementById('chArea'), App.apex({
+        chart: { type: 'bar', height: 320 },
+        series: [{ name: 'Ejecución real', data: ca.map(function (a) { return a.real; }) }],
+        xaxis: { categories: ca.map(function (a) { return a.area; }) },
+        yaxis: { max: 100, tickAmount: 5, labels: { formatter: function (v) { return Math.round(v) + '%'; } } },
+        plotOptions: { bar: { borderRadius: 6, columnWidth: '52%', distributed: true } },
+        colors: App.PALETTE, legend: { show: false },
+        dataLabels: { enabled: true, offsetY: -18, formatter: function (v) { return v + '%'; },
+          style: { fontFamily: "'JetBrains Mono'", fontSize: '11px', colors: ['#16242F'] } },
+        annotations: { yaxis: [{ y: 100, borderColor: '#8496A6', strokeDashArray: 4,
+          label: { text: 'Plan 100%', position: 'left', textAnchor: 'start',
+            style: { color: '#5E7183', background: '#fff', fontFamily: "'Inter'", fontSize: '10.5px' } } }] },
+        tooltip: { y: { formatter: function (v) { return v + '% de cumplimiento'; } } },
+        grid: { padding: { top: 8 } }
+      })).render();
+
+      /* ---- Informes por tipo (donut) ---- */
+      var tipos = {};
+      d.informes.forEach(function (it) { tipos[it.tipo] = (tipos[it.tipo] || 0) + 1; });
+      var tOrder = ['Avance', 'Cumplimiento'];
+      var tCols  = { 'Avance': '#3E93D6', 'Cumplimiento': '#6E56CF' };
+      var tLabels = tOrder.filter(function (t) { return tipos[t]; });
+      var tVals   = tLabels.map(function (t) { return tipos[t]; });
+      var tColors = tLabels.map(function (t) { return tCols[t]; });
+      new ApexCharts(document.getElementById('chTipo'), App.apex({
+        chart: { type: 'donut', height: 250 },
+        series: tVals, labels: tLabels, colors: tColors,
+        stroke: { width: 2, colors: ['#fff'] }, legend: { show: false },
+        plotOptions: { pie: { donut: { size: '68%', labels: { show: true,
+          total: { show: true, label: 'Informes', fontFamily: "'Inter'", color: '#5E7183',
+            formatter: function () { return App.num(tVals.reduce(function (a, v) { return a + v; }, 0)); } },
+          value: { fontFamily: "'JetBrains Mono'", fontSize: '22px', color: '#16242F' } } } } },
+        tooltip: { y: { formatter: function (v) { return v + ' informes'; } } }
+      })).render();
+      var tl = document.getElementById('tipoLegend');
+      tLabels.forEach(function (t, i) {
+        tl.appendChild(App.el('<div class="li"><span class="sw" style="background:' + tColors[i] + '"></span>' + App.esc(t) + ' <b>' + App.num(tVals[i]) + '</b></div>'));
+      });
+
+      /* ---- Historial de informes (tabla) ---- */
+      var body = document.getElementById('histBody');
+      var tipoBadge   = { 'Avance': 'sky', 'Cumplimiento': 'violet' };
+      var estadoDot   = { 'Generado': 'dot-green', 'Borrador': 'dot-amber', 'Programado': 'dot-gray' };
+      function barClass(v) { return v >= 90 ? 'green' : (v >= 70 ? '' : (v >= 45 ? 'amber' : 'coral')); }
+
+      d.informes.forEach(function (it, i) {
+        var ej = it.ejecutado;
+        var isPend = it.estado === 'Programado' || ej === 0;
+        var ejCell = isPend
+          ? '<span class="muted tiny">Sin ejecución</span>'
+          : '<div style="display:flex;align-items:center;gap:10px">' +
+              '<div class="progress" style="min-width:74px"><div class="bar ' + barClass(ej) + '" style="width:0"></div></div>' +
+              '<span class="num" style="min-width:34px">' + ej + '%</span></div>';
+
+        var row = App.el(
+          '<tr data-estado="' + App.esc(it.estado) + '">' +
+            '<td><span class="num">' + App.esc(it.id) + '</span></td>' +
+            '<td><div class="t-primary">' + App.esc(it.titulo) + '</div>' +
+              '<div class="muted tiny" style="margin-top:2px">' + App.esc(it.autor) + '</div></td>' +
+            '<td><span class="badge ' + (tipoBadge[it.tipo] || 'gray') + '">' + App.esc(it.tipo) + '</span></td>' +
+            '<td><span class="badge outline">' + App.esc(it.alcance) + '</span></td>' +
+            '<td><span class="num">' + App.esc(it.periodo) + '</span></td>' +
+            '<td>' + ejCell + '</td>' +
+            '<td><span class="status"><span class="dot ' + (estadoDot[it.estado] || 'dot-gray') + '"></span>' + App.esc(it.estado) + '</span></td>' +
+            '<td><span class="num muted">' + App.esc(it.fecha) + '</span></td>' +
+            '<td class="right"><div class="wrap-tools" style="justify-content:flex-end;gap:4px">' +
+              '<button class="btn btn-sm btn-ghost dlbtn">' + App.icon('download') + ' CSV</button>' +
+              '<button class="btn btn-sm btn-ghost dlbtn">' + App.icon('download') + ' Excel</button>' +
+              '<button class="btn btn-sm btn-ghost dlbtn">' + App.icon('download') + ' PDF</button>' +
+            '</div></td>' +
+          '</tr>');
+        body.appendChild(row);
+
+        if (!isPend) {
+          var bar = row.querySelector('.bar');
+          requestAnimationFrame(function () { setTimeout(function () { bar.style.width = ej + '%'; }, 140 + i * 70); });
+        }
+      });
+
+      /* export button feedback (delegated) */
+      body.addEventListener('click', function (e) {
+        var btn = e.target.closest('.dlbtn');
+        if (!btn) return;
+        var original = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = App.icon('clock') + ' Descargando…';
+        setTimeout(function () { btn.innerHTML = original; btn.disabled = false; }, 1500);
+      });
+
+      /* filtro por estado */
+      var sel = document.getElementById('fEstado');
+      var count = document.getElementById('histCount');
+      function applyFilter() {
+        var v = sel.value, shown = 0;
+        Array.prototype.forEach.call(body.querySelectorAll('tr'), function (tr) {
+          var ok = !v || tr.getAttribute('data-estado') === v;
+          tr.style.display = ok ? '' : 'none';
+          if (ok) shown++;
+        });
+        count.textContent = shown + ' de ' + d.informes.length + ' informes';
+      }
+      sel.addEventListener('change', applyFilter);
+      applyFilter();
+
+      App.reveal();
+    });
+
+    document.getElementById('btnGen').addEventListener('click', function () {
+      var b = this;
+      b.innerHTML = App.icon('clock') + ' Generando…';
+      setTimeout(function () { b.innerHTML = App.icon('check') + ' Informe generado'; }, 1200);
+      setTimeout(function () { b.innerHTML = App.icon('file') + ' Generar informe'; }, 2800);
+    });
+  </script>
+</body>
+</html>

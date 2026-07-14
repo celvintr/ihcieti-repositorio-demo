@@ -1,0 +1,28 @@
+{
+  "usuarios": [
+    { "nombre": "María Velásquez", "email": "mvelasquez@ihcieti.gob.hn", "rol": "Administrador", "estado": "Activo", "ultimoAcceso": "hoy, 09:14", "unidad": "Dirección Ejecutiva" },
+    { "nombre": "Óscar Banegas", "email": "obanegas@ihcieti.gob.hn", "rol": "Gestor de Indicadores", "estado": "Activo", "ultimoAcceso": "hoy, 08:02", "unidad": "Unidad de Estadística" },
+    { "nombre": "Claudia Erazo", "email": "cerazo@ihcieti.gob.hn", "rol": "Validador", "estado": "Activo", "ultimoAcceso": "ayer, 16:40", "unidad": "Dirección de Registro" },
+    { "nombre": "Denis Portillo", "email": "dportillo@ihcieti.gob.hn", "rol": "Gestor de Proyectos", "estado": "Activo", "ultimoAcceso": "ayer, 14:22", "unidad": "Dirección de Proyectos" },
+    { "nombre": "Ligia Maldonado", "email": "lmaldonado@ihcieti.gob.hn", "rol": "Analista", "estado": "Activo", "ultimoAcceso": "hace 2 días", "unidad": "Unidad de Estadística" },
+    { "nombre": "Reynaldo Fúnez", "email": "rfunez@ihcieti.gob.hn", "rol": "Gestor de Proyectos", "estado": "Inactivo", "ultimoAcceso": "hace 3 semanas", "unidad": "Dirección de Vinculación" },
+    { "nombre": "Ada Cruz", "email": "acruz@ihcieti.gob.hn", "rol": "Consulta pública", "estado": "Activo", "ultimoAcceso": "hoy, 07:31", "unidad": "Comunicaciones" }
+  ],
+  "roles": [
+    { "nombre": "Administrador", "usuarios": 2, "desc": "Control total del sistema, configuración y gestión de usuarios.", "permisos": ["Gestión de usuarios", "Configuración", "Todos los módulos", "Auditoría"] },
+    { "nombre": "Gestor de Indicadores", "usuarios": 3, "desc": "Define y actualiza indicadores institucionales y sus fórmulas.", "permisos": ["Indicadores (CRUD)", "Informes", "Lectura de proyectos"] },
+    { "nombre": "Gestor de Proyectos", "usuarios": 5, "desc": "Registra y administra proyectos y su vinculación con investigadores.", "permisos": ["Proyectos (CRUD)", "Vinculación", "Lectura de directorio"] },
+    { "nombre": "Validador", "usuarios": 4, "desc": "Verifica y aprueba perfiles de investigadores antes de su publicación.", "permisos": ["Validación de perfiles", "Lectura de directorio"] },
+    { "nombre": "Analista", "usuarios": 6, "desc": "Consulta tableros y genera informes; sin permisos de edición.", "permisos": ["Lectura", "Informes", "Exportación"] },
+    { "nombre": "Consulta pública", "usuarios": 12, "desc": "Acceso de solo lectura a dashboards y repositorio públicos.", "permisos": ["Lectura pública"] }
+  ],
+  "auditoria": [
+    { "usuario": "Claudia Erazo", "accion": "Verificó perfil", "modulo": "Investigadores", "detalle": "INV-0001 · Ana Lucía Fonseca", "fecha": "2026-04-14 09:02", "tipo": "check" },
+    { "usuario": "Denis Portillo", "accion": "Creó proyecto", "modulo": "Proyectos", "detalle": "PRY-2026-042 · Plataforma de datos abiertos", "fecha": "2026-04-14 08:40", "tipo": "plus" },
+    { "usuario": "Óscar Banegas", "accion": "Actualizó indicador", "modulo": "Indicadores", "detalle": "IND-P-07 · Patentes solicitadas", "fecha": "2026-04-13 17:15", "tipo": "edit" },
+    { "usuario": "María Velásquez", "accion": "Generó informe", "modulo": "Informes", "detalle": "INF-2026-018 · Avance trimestral", "fecha": "2026-04-13 16:05", "tipo": "file" },
+    { "usuario": "Ligia Maldonado", "accion": "Exportó datos", "modulo": "Informes", "detalle": "Cumplimiento por área (CSV)", "fecha": "2026-04-13 11:48", "tipo": "download" },
+    { "usuario": "María Velásquez", "accion": "Modificó rol", "modulo": "Usuarios", "detalle": "Reynaldo Fúnez → Inactivo", "fecha": "2026-04-12 10:22", "tipo": "shield" },
+    { "usuario": "Claudia Erazo", "accion": "Rechazó perfil", "modulo": "Investigadores", "detalle": "Solicitud incompleta · INV-0088", "fecha": "2026-04-12 09:10", "tipo": "x" }
+  ]
+}

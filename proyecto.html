@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detalle del proyecto · Repositorio Nacional CTI</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="proyectos" data-title="Detalle del proyecto">
+  <main class="content">
+
+    <!-- 1 · volver -->
+    <div style="margin-bottom:16px">
+      <a class="btn btn-sm btn-ghost" href="proyectos.html">
+        <span id="icBack" style="display:inline-flex;transform:rotate(180deg)"></span> Volver a proyectos
+      </a>
+    </div>
+
+    <!-- 2 · encabezado del proyecto -->
+    <div id="projHead" style="margin-bottom:18px"></div>
+
+    <!-- 3 · resumen + avance -->
+    <div class="grid g3" style="margin-bottom:18px">
+      <div class="card col-2 reveal">
+        <div class="card-head"><h3>Resumen y datos</h3><span class="sub">Ficha técnica</span></div>
+        <div class="card-body" id="resBody"></div>
+      </div>
+      <div class="card reveal">
+        <div class="card-head"><h3>Avance</h3><span class="sub">Ejecución física</span></div>
+        <div class="card-body">
+          <div id="chAvance" class="chart"></div>
+          <div class="statline" id="avStat" style="justify-content:center;margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 · indicadores temporales -->
+    <div class="card reveal" style="margin-bottom:18px">
+      <div class="card-head"><h3>Indicadores temporales del proyecto</h3><span class="sub" id="indSub"></span></div>
+      <div id="indBody"></div>
+    </div>
+
+    <!-- 5 · equipo de investigación -->
+    <div class="card reveal">
+      <div class="card-head"><h3>Equipo de investigación</h3><span class="sub" id="teamSub"></span></div>
+      <div class="card-body" id="teamBody"></div>
+    </div>
+
+  </main>
+
+  <script src="assets/vendor/apexcharts.min.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    /* icono con tamaño explícito (para íconos fuera de contenedores que ya dimensionan svg) */
+    function ic(n, s) { s = s || 16; return App.icon(n).replace('<svg ', '<svg width="' + s + '" height="' + s + '" '); }
+    document.getElementById('icBack').innerHTML = App.icon('chevronRight');
+
+    var MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    function fdate(iso) {
+      if (!iso) return '—';
+      var p = String(iso).split('-');
+      if (p.length < 3) return App.esc(iso);
+      var y = +p[0], m = +p[1], d = +p[2];
+      if (!m || !d) return App.esc(iso);
+      return d + ' de ' + MES[m - 1] + ' de ' + y;
+    }
+
+    /* mapeos de color consistentes */
+    var AREA_BADGE = { 'Salud': 'coral', 'Agrícola': 'green', 'Tecnológica': 'sky', 'Ambiental': 'teal', 'Energética': 'amber', 'Social': 'violet', 'Industrial': 'navy' };
+    var AREA_HEX = { 'Salud': '#E4614B', 'Agrícola': '#2FA36B', 'Tecnológica': '#3E93D6', 'Ambiental': '#0FA9A0', 'Energética': '#E0A43B', 'Social': '#6E56CF', 'Industrial': '#17416B' };
+    var ESTADO_BADGE = { 'Activo': 'green', 'En ejecución': 'teal', 'Finalizado': 'navy', 'Formulación': 'amber', 'Suspendido': 'gray' };
+    var SECTOR_BADGE = { 'Público': 'navy', 'Privado': 'teal', 'Independiente': 'amber' };
+    var ESTADO_DOT = { 'Verificado': 'dot-green', 'En revisión': 'dot-amber', 'Pendiente': 'dot-gray' };
+
+    Promise.all([App.data('proyectos'), App.data('indicadores'), App.data('investigadores')]).then(function (res) {
+      var PData = res[0], IData = res[1], VData = res[2];
+      if (!PData || !PData.proyectos) return;
+
+      var params = new URLSearchParams(location.search);
+      var id = params.get('id') || 'PRY-2026-014';
+      var proj = PData.proyectos.filter(function (p) { return p.id === id; })[0] || PData.proyectos[0];
+      if (!proj) return;
+
+      var areaHex = AREA_HEX[proj.area] || '#0FA9A0';
+
+      /* ---- Encabezado ---- */
+      document.getElementById('projHead').innerHTML =
+        '<div class="card card-pad reveal" style="display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap">' +
+          '<div style="flex:1;min-width:260px">' +
+            '<div class="wrap-tools" style="margin-bottom:12px">' +
+              '<span class="badge outline mono">' + App.esc(proj.id) + '</span>' +
+              '<span class="badge ' + (ESTADO_BADGE[proj.estado] || 'gray') + '"><span class="d"></span>' + App.esc(proj.estado) + '</span>' +
+              '<span class="badge ' + (AREA_BADGE[proj.area] || 'gray') + '">' + App.esc(proj.area) + '</span>' +
+            '</div>' +
+            '<h2 style="font-size:21px;line-height:1.22">' + App.esc(proj.nombre) + '</h2>' +
+            '<p class="muted" style="margin:8px 0 0;display:flex;align-items:center;gap:8px">' + ic('building', 16) + App.esc(proj.institucion) + '</p>' +
+          '</div>' +
+          '<div class="wrap-tools">' +
+            '<button class="btn">' + App.icon('edit') + ' Editar</button>' +
+            '<button class="btn btn-primary" id="btnInforme">' + App.icon('file') + ' Generar informe</button>' +
+          '</div>' +
+        '</div>';
+
+      var btnInf = document.getElementById('btnInforme');
+      if (btnInf) btnInf.addEventListener('click', function () {
+        var b = this; b.innerHTML = App.icon('check') + ' Informe generado';
+        setTimeout(function () { b.innerHTML = App.icon('file') + ' Generar informe'; }, 1700);
+      });
+
+      /* ---- Resumen y datos (dl) ---- */
+      function dl(k, v) { return '<div><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
+      var resBody = document.getElementById('resBody');
+      resBody.innerHTML =
+        '<div class="dl">' +
+          dl('Institución ejecutora', App.esc(proj.institucion)) +
+          dl('Investigador principal', App.esc(proj.ip)) +
+          dl('Fuente de financiamiento', App.esc(proj.fuente)) +
+          dl('Financiamiento', '<span class="mono" style="color:var(--ink)">L ' + App.num(proj.financiamiento) + '</span>') +
+          dl('Fecha de inicio', fdate(proj.inicio)) +
+          dl('Fecha de fin', fdate(proj.fin)) +
+          dl('Estado', '<span class="badge ' + (ESTADO_BADGE[proj.estado] || 'gray') + '"><span class="d"></span>' + App.esc(proj.estado) + '</span>') +
+        '</div>' +
+        '<p class="muted" style="margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line-2);font-size:13px;line-height:1.65">' + App.esc(proj.resumen) + '</p>';
+
+      /* ---- Avance (radialBar) ---- */
+      new ApexCharts(document.getElementById('chAvance'), App.apex({
+        chart: { type: 'radialBar', height: 258 },
+        series: [proj.avance || 0],
+        labels: ['Avance'],
+        colors: [areaHex],
+        plotOptions: {
+          radialBar: {
+            hollow: { size: '62%' },
+            track: { background: '#EAEFF3', strokeWidth: '100%' },
+            dataLabels: {
+              name: { show: true, offsetY: 22, fontSize: '12px', fontFamily: "'Inter'", color: '#5E7183' },
+              value: {
+                show: true, offsetY: -12, fontFamily: "'JetBrains Mono'", fontSize: '30px', fontWeight: 600, color: '#16242F',
+                formatter: function (v) { return Math.round(v) + '%'; }
+              }
+            }
+          }
+        },
+        stroke: { lineCap: 'round' }
+      })).render();
+
+      /* meses de duración */
+      var meses = 0;
+      if (proj.inicio && proj.fin) {
+        var dd = (new Date(proj.fin) - new Date(proj.inicio)) / 86400000;
+        meses = Math.max(1, Math.round(dd / 30.44));
+      }
+      document.getElementById('avStat').innerHTML =
+        '<div class="s center"><div class="n">' + App.num(proj.investigadores || 0) + '</div><div class="l">Investigadores</div></div>' +
+        '<div class="s center"><div class="n">' + meses + '</div><div class="l">Meses de duración</div></div>';
+
+      /* ---- Indicadores temporales ---- */
+      var temps = (IData && IData.temporales ? IData.temporales : []).filter(function (t) { return t.proyecto === proj.id; });
+      var indSub = document.getElementById('indSub');
+      var indBody = document.getElementById('indBody');
+      indSub.textContent = temps.length ? (temps.length === 1 ? '1 indicador' : temps.length + ' indicadores') : 'Sin registros';
+
+      if (!temps.length) {
+        indBody.innerHTML = '<div class="card-body"><div class="banner">' + ic('gauge', 18) +
+          'Este proyecto aún no registra indicadores temporales.</div></div>';
+      } else {
+        var rows = temps.map(function (t) {
+          var a = t.avance == null ? 0 : t.avance;
+          var bc = a >= 67 ? 'green' : (a >= 40 ? '' : 'amber');
+          return '<tr>' +
+            '<td class="num">' + App.esc(t.codigo) + '</td>' +
+            '<td class="t-primary">' + App.esc(t.nombre) + '</td>' +
+            '<td class="num nowrap">' + App.num(t.valor) + ' / ' + App.num(t.meta) + ' ' + App.esc(t.unidad) + '</td>' +
+            '<td><div style="display:flex;align-items:center;gap:10px">' +
+              '<div class="progress" style="min-width:74px"><div class="bar ' + bc + '" style="width:' + a + '%"></div></div>' +
+              '<span class="num">' + a + '%</span></div></td>' +
+            '<td class="muted">' + App.esc(t.responsable) + '</td>' +
+          '</tr>';
+        }).join('');
+        indBody.innerHTML =
+          '<div class="table-wrap"><table class="table"><thead><tr>' +
+            '<th>Código</th><th>Indicador</th><th>Valor / Meta</th><th>Avance</th><th>Responsable</th>' +
+          '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+      }
+
+      /* ---- Equipo de investigación ---- */
+      var invList = (VData && VData.investigadores) ? VData.investigadores : [];
+      var ipInv = invList.filter(function (x) { return x.nombre === proj.ip; })[0];
+      var leader = ipInv || { nombre: proj.ip || 'No asignado', cargo: 'Investigador principal', institucion: proj.institucion, sector: '', estado: '' };
+      var colabs = invList.filter(function (x) { return x.nombre !== proj.ip; }).slice(0, 4);
+
+      function member(inv, isLeader) {
+        var name = inv.nombre || '—';
+        var cargo = inv.cargo || 'Colaborador';
+        var inst = inv.institucion || '';
+        var dotCls = ESTADO_DOT[inv.estado] || 'dot-gray';
+        var right = isLeader
+          ? '<span class="badge teal">' + ic('star', 12) + ' Investigador principal</span>'
+          : '<span class="badge ' + (SECTOR_BADGE[inv.sector] || 'gray') + '">' + App.esc(inv.sector || '—') + '</span>';
+        return '<div class="row">' +
+          '<div class="avatar ' + App.avatarClass(name) + '">' + App.initials(name) + '</div>' +
+          '<div class="txt"><b>' + App.esc(name) + '</b>' +
+            '<p><span class="dot ' + dotCls + '" style="display:inline-block;width:7px;height:7px;border-radius:50%;vertical-align:middle;margin-right:6px"></span>' +
+            App.esc(cargo) + (inst ? ' · ' + App.esc(inst) : '') + '</p></div>' +
+          right +
+        '</div>';
+      }
+
+      document.getElementById('teamSub').textContent = App.num(proj.investigadores || 0) + ' integrantes';
+      document.getElementById('teamBody').innerHTML =
+        '<div class="list">' + member(leader, true) + colabs.map(function (c) { return member(c, false); }).join('') + '</div>';
+
+      App.reveal();
+    });
+  </script>
+</body>
+</html>

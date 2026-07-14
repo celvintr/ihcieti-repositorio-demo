@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proyectos de Innovación · Repositorio Nacional CTI</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="proyectos" data-title="Proyectos de Innovación">
+  <main class="content">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Gestión de proyectos</div>
+        <h1 class="page-title">Proyectos de Innovación</h1>
+        <p class="page-sub">Registro nacional de proyectos de investigación, desarrollo tecnológico e innovación financiados con fondos públicos y de cooperación.</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="wrap-tools">
+        <button class="btn btn-primary" id="btnNuevo"><span id="icPlus"></span> Nuevo proyecto</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="grid g4" id="kpis" style="margin-bottom:18px"></div>
+
+    <!-- Filtros -->
+    <div class="toolbar">
+      <div class="field grow"><span id="icSearch"></span><input id="q" placeholder="Buscar por nombre, institución o investigador principal…"></div>
+      <select class="field" id="fArea">
+        <option value="">Todas las áreas</option>
+        <option value="Salud">Salud</option>
+        <option value="Agrícola">Agrícola</option>
+        <option value="Tecnológica">Tecnológica</option>
+        <option value="Ambiental">Ambiental</option>
+        <option value="Energética">Energética</option>
+        <option value="Social">Social</option>
+        <option value="Industrial">Industrial</option>
+      </select>
+      <select class="field" id="fEstado">
+        <option value="">Todos los estados</option>
+        <option value="Activo">Activo</option>
+        <option value="En ejecución">En ejecución</option>
+        <option value="Finalizado">Finalizado</option>
+        <option value="Formulación">Formulación</option>
+        <option value="Suspendido">Suspendido</option>
+      </select>
+    </div>
+
+    <!-- Tarjetas -->
+    <div class="grid g3" id="cards"></div>
+    <div id="empty" class="banner" style="display:none"><span id="icEmpty"></span> No se encontraron proyectos que coincidan con los criterios seleccionados.</div>
+  </main>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    /* ---- íconos de encabezado / filtros (independientes de los datos) ---- */
+    document.getElementById('icPlus').innerHTML = App.icon('plus');
+    document.getElementById('icSearch').innerHTML = App.icon('search');
+    document.getElementById('icEmpty').innerHTML = App.icon('search');
+
+    document.getElementById('btnNuevo').addEventListener('click', function () {
+      var b = this; b.innerHTML = App.icon('check') + ' Formulario iniciado';
+      setTimeout(function () { b.innerHTML = App.icon('plus') + ' Nuevo proyecto'; }, 1600);
+    });
+
+    /* ---- helpers de página ---- */
+    var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    function fmtFecha(s) { if (!s) return '—'; var p = String(s).split('-'); return MES[(+p[1] || 1) - 1] + ' ' + p[0]; }
+    function ic(name, sz) { sz = sz || 14; return App.icon(name).replace('viewBox="0 0 24 24"', 'width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24"'); }
+
+    var AREA_BADGE = { 'Salud': 'coral', 'Agrícola': 'green', 'Tecnológica': 'sky', 'Ambiental': 'teal', 'Energética': 'amber', 'Social': 'violet', 'Industrial': 'navy' };
+    var ESTADO_BADGE = { 'Activo': 'green', 'En ejecución': 'teal', 'Finalizado': 'navy', 'Formulación': 'amber', 'Suspendido': 'gray' };
+    var ESTADO_BAR = { 'Activo': 'green', 'En ejecución': '', 'Finalizado': 'navy', 'Formulación': 'amber', 'Suspendido': '' };
+
+    var ACC = {
+      teal:  ['#0FA9A0', '#E6F6F4'],
+      green: ['#2FA36B', 'rgba(47,163,107,.13)'],
+      navy:  ['#17416B', 'rgba(23,65,107,.10)'],
+      amber: ['#E0A43B', 'rgba(224,164,59,.14)']
+    };
+
+    App.data('proyectos').then(function (d) {
+      if (!d || !d.proyectos) return;
+      var proyectos = d.proyectos;
+
+      /* ---------- KPIs ---------- */
+      var enCurso = proyectos.filter(function (p) { return p.estado === 'Activo' || p.estado === 'En ejecución'; }).length;
+      var finalizados = proyectos.filter(function (p) { return p.estado === 'Finalizado'; }).length;
+      var financiamiento = proyectos.reduce(function (a, p) { return a + (p.financiamiento || 0); }, 0);
+
+      var kpis = [
+        { label: 'Proyectos registrados', value: 342,           icon: 'flask',    accent: 'teal',  cap: 'en el repositorio nacional' },
+        { label: 'Activos y en ejecución', value: enCurso,       icon: 'activity', accent: 'green', cap: 'en curso actualmente', suffix: '' },
+        { label: 'Proyectos finalizados', value: finalizados,    icon: 'check2',   accent: 'navy',  cap: 'con resultados entregados' },
+        { label: 'Financiamiento total', value: financiamiento,  icon: 'chartBar', accent: 'amber', cap: 'asignado al portafolio', prefix: 'L ' }
+      ];
+
+      var kpiWrap = document.getElementById('kpis');
+      kpis.forEach(function (k, i) {
+        var a = ACC[k.accent] || ACC.teal;
+        var card = App.el(
+          '<div class="kpi reveal" style="--accent:' + a[0] + ';--accent-050:' + a[1] + ';animation-delay:' + (i * 60) + 'ms">' +
+            '<div class="kpi-top"><div><div class="kpi-label">' + k.label + '</div>' +
+              '<div class="kpi-value">0</div></div>' +
+              '<div class="kpi-ic">' + App.icon(k.icon) + '</div></div>' +
+            '<div class="kpi-foot"><span class="cap">' + k.cap + '</span></div></div>');
+        kpiWrap.appendChild(card);
+        App.countUp(card.querySelector('.kpi-value'), k.value, { prefix: k.prefix || '', suffix: k.suffix || '', dur: 1000 });
+      });
+      App.reveal(kpiWrap);
+
+      /* ---------- Tarjetas de proyecto ---------- */
+      var wrap = document.getElementById('cards');
+      proyectos.forEach(function (p, i) {
+        var aBadge = AREA_BADGE[p.area] || 'gray';
+        var eBadge = ESTADO_BADGE[p.estado] || 'gray';
+        var barCls = ESTADO_BAR[p.estado] || '';
+        var barStyle = p.estado === 'Suspendido' ? 'width:0;background:#B4C2CE' : 'width:0';
+        var avance = Math.max(0, Math.min(100, p.avance || 0));
+
+        var card = App.el(
+          '<div class="card reveal" style="animation-delay:' + (i * 40) + 'ms">' +
+            '<div class="card-body" style="padding:18px;display:flex;flex-direction:column;height:100%">' +
+
+              '<div class="flex items-center" style="justify-content:space-between;gap:8px">' +
+                '<span class="badge outline mono" style="font-size:10.5px">' + App.esc(p.id) + '</span>' +
+                '<span class="badge ' + eBadge + '"><span class="d"></span>' + App.esc(p.estado) + '</span>' +
+              '</div>' +
+
+              '<div style="margin-top:11px"><span class="badge ' + aBadge + '">' + App.esc(p.area) + '</span></div>' +
+
+              '<h3 style="font-size:15px;line-height:1.32;margin-top:9px">' +
+                '<a href="proyecto.html?id=' + encodeURIComponent(p.id) + '">' + App.esc(p.nombre) + '</a></h3>' +
+
+              '<p class="muted tiny" style="margin:7px 0 0;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' +
+                App.esc(p.resumen) + '</p>' +
+
+              '<div class="flex items-center" style="gap:9px;margin-top:14px">' +
+                '<div class="avatar ' + App.avatarClass(p.ip) + '" style="width:28px;height:28px;font-size:10.5px;border-radius:8px">' + App.initials(p.ip) + '</div>' +
+                '<div style="min-width:0">' +
+                  '<div style="font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + App.esc(p.ip) + '</div>' +
+                  '<div class="muted tiny" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + App.esc(p.institucion) + '</div>' +
+                '</div>' +
+              '</div>' +
+
+              '<div class="flex items-center" style="justify-content:space-between;gap:10px;margin-top:13px">' +
+                '<span class="mono" style="font-size:13.5px;color:var(--ink);font-weight:600">L ' + App.num(p.financiamiento) + '</span>' +
+                '<span class="muted tiny">' + App.esc(p.fuente) + '</span>' +
+              '</div>' +
+
+              '<div style="margin-top:13px">' +
+                '<div class="flex items-center" style="justify-content:space-between;margin-bottom:6px">' +
+                  '<span class="muted tiny" style="font-weight:600;letter-spacing:.04em;text-transform:uppercase">Avance</span>' +
+                  '<span class="val">' + avance + '%</span>' +
+                '</div>' +
+                '<div class="progress"><div class="bar ' + barCls + '" style="' + barStyle + '"></div></div>' +
+              '</div>' +
+
+              '<div class="flex items-center" style="justify-content:space-between;gap:10px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line-2)">' +
+                '<span class="muted tiny" style="display:inline-flex;align-items:center;gap:5px">' + ic('users') + '<b style="color:var(--ink);font-weight:600">' + App.num(p.investigadores) + '</b> investigadores</span>' +
+                '<span class="muted tiny" style="display:inline-flex;align-items:center;gap:5px">' + ic('calendar') + fmtFecha(p.inicio) + ' – ' + fmtFecha(p.fin) + '</span>' +
+              '</div>' +
+
+            '</div></div>');
+
+        card.dataset.area = p.area;
+        card.dataset.estado = p.estado;
+        card.dataset.q = (p.nombre + ' ' + p.institucion + ' ' + p.ip + ' ' + p.id).toLowerCase();
+        wrap.appendChild(card);
+
+        var bar = card.querySelector('.bar');
+        requestAnimationFrame(function () { setTimeout(function () { bar.style.width = avance + '%'; }, 160 + i * 45); });
+      });
+      App.reveal(wrap);
+
+      /* ---------- Filtro en vivo ---------- */
+      var qEl = document.getElementById('q');
+      var areaEl = document.getElementById('fArea');
+      var estadoEl = document.getElementById('fEstado');
+      var emptyEl = document.getElementById('empty');
+      var cards = Array.prototype.slice.call(wrap.children);
+
+      function applyFilter() {
+        var q = qEl.value.trim().toLowerCase();
+        var a = areaEl.value, e = estadoEl.value, shown = 0;
+        cards.forEach(function (c) {
+          var ok = (!a || c.dataset.area === a) && (!e || c.dataset.estado === e) && (!q || c.dataset.q.indexOf(q) > -1);
+          c.style.display = ok ? '' : 'none';
+          if (ok) shown++;
+        });
+        emptyEl.style.display = shown ? 'none' : '';
+      }
+
+      qEl.addEventListener('input', applyFilter);
+      areaEl.addEventListener('change', applyFilter);
+      estadoEl.addEventListener('change', applyFilter);
+    });
+  </script>
+</body>
+</html>

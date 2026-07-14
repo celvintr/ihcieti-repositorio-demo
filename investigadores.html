@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Directorio de Investigadores · Repositorio Nacional CTI</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="investigadores" data-title="Directorio de Investigadores">
+  <main class="content">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Registro nacional</div>
+        <h1 class="page-title">Directorio de Investigadores</h1>
+        <p class="page-sub">Perfiles verificados de científicos, tecnólogos e investigadores de los sectores público, privado e independiente.</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="wrap-tools">
+        <button class="btn btn-ghost" id="btnExport"><span id="icDl"></span> Exportar</button>
+        <button class="btn btn-primary" id="btnNew"><span id="icPlus"></span> Nuevo investigador</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="grid g4" id="kpis" style="margin-bottom:18px"></div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="field grow"><span id="icSearch"></span><input id="q" type="text" placeholder="Buscar por nombre, institución o disciplina…"></div>
+      <select class="field" id="fSector" aria-label="Filtrar por sector">
+        <option value="">Sector · Todos</option>
+        <option value="Público">Público</option>
+        <option value="Privado">Privado</option>
+        <option value="Independiente">Independiente</option>
+      </select>
+      <select class="field" id="fEstado" aria-label="Filtrar por estado">
+        <option value="">Estado · Todos</option>
+        <option value="Verificado">Verificado</option>
+        <option value="En revisión">En revisión</option>
+        <option value="Pendiente">Pendiente</option>
+      </select>
+    </div>
+
+    <!-- Tabla -->
+    <div class="card reveal">
+      <div class="card-head">
+        <h3>Padrón nacional</h3><span class="sub">Muestra del registro</span>
+        <div class="tools"><span class="badge outline"><span id="resCount">0</span> de <span id="totCount">0</span> perfiles</span></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Investigador</th>
+              <th>Sector</th>
+              <th>Disciplina</th>
+              <th class="right">Publicaciones</th>
+              <th class="right">Proyectos</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="card-body" style="display:none">
+        <div class="banner demo"><span id="icEmpty"></span> No se encontraron investigadores que coincidan con los filtros aplicados.</div>
+      </div>
+    </div>
+  </main>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    /* ---- Íconos de la cabecera / toolbar ---- */
+    document.getElementById('icDl').innerHTML = App.icon('download');
+    document.getElementById('icPlus').innerHTML = App.icon('plus');
+    document.getElementById('icSearch').innerHTML = App.icon('search');
+    document.getElementById('icEmpty').innerHTML = App.icon('search');
+
+    var SECTOR_BADGE = { 'Público': 'navy', 'Privado': 'teal', 'Independiente': 'amber' };
+    var ESTADO_DOT   = { 'Verificado': 'dot-green', 'En revisión': 'dot-amber', 'Pendiente': 'dot-gray' };
+
+    var ACCENT = {
+      teal:  ['#0FA9A0', '#E6F6F4'],
+      navy:  ['#17416B', 'rgba(23,65,107,.10)'],
+      amber: ['#E0A43B', 'rgba(224,164,59,.14)'],
+      green: ['#2FA36B', 'rgba(47,163,107,.13)']
+    };
+
+    App.data('investigadores').then(function (d) {
+      if (!d || !d.investigadores) return;
+      var arr = d.investigadores;
+      var total = arr.length;
+
+      /* ---- Conteos por estado (desde el arreglo) ---- */
+      var nVerif = arr.filter(function (i) { return i.estado === 'Verificado'; }).length;
+      var nRev   = arr.filter(function (i) { return i.estado === 'En revisión'; }).length;
+      var nPend  = arr.filter(function (i) { return i.estado === 'Pendiente'; }).length;
+
+      /* ---- KPIs ---- */
+      var kpiDefs = [
+        { label: 'Total de investigadores', value: 1284, icon: 'users',  accent: 'teal',  dir: 'up',   delta: '6.8', cap: 'crecimiento interanual' },
+        { label: 'Verificados',             value: nVerif, icon: 'check2', accent: 'navy',  dir: 'flat', delta: App.pct(nVerif / total * 100, 0), cap: 'de la muestra cargada' },
+        { label: 'En revisión',             value: nRev,   icon: 'clock',  accent: 'amber', dir: 'flat', delta: App.pct(nRev / total * 100, 0),   cap: 'de la muestra cargada' },
+        { label: 'Pendientes',              value: nPend,  icon: 'dot',    accent: 'green', dir: 'flat', delta: App.pct(nPend / total * 100, 0),  cap: 'de la muestra cargada' }
+      ];
+      var kpiWrap = document.getElementById('kpis');
+      kpiDefs.forEach(function (k, i) {
+        var a = ACCENT[k.accent] || ACCENT.teal;
+        var dcls = k.dir === 'up' ? 'up' : (k.dir === 'down' ? 'down' : 'flat');
+        var dic = k.dir === 'up' ? 'arrowUp' : (k.dir === 'down' ? 'arrowDown' : 'dot');
+        var card = App.el(
+          '<div class="kpi reveal" style="--accent:' + a[0] + ';--accent-050:' + a[1] + ';animation-delay:' + (i * 60) + 'ms">' +
+            '<div class="kpi-top"><div><div class="kpi-label">' + k.label + '</div>' +
+              '<div class="kpi-value" data-to="' + k.value + '">0</div></div>' +
+              '<div class="kpi-ic">' + App.icon(k.icon) + '</div></div>' +
+            '<div class="kpi-foot"><span class="delta ' + dcls + '">' + App.icon(dic) + k.delta + '</span>' +
+              '<span class="cap">' + k.cap + '</span></div></div>');
+        kpiWrap.appendChild(card);
+        App.countUp(card.querySelector('.kpi-value'), k.value, { dur: 1000 });
+      });
+      App.reveal(kpiWrap);
+
+      /* ---- Filas de la tabla ---- */
+      var tbody = document.getElementById('tbody');
+      var qArr = [];
+      var rowsHtml = arr.map(function (r) {
+        qArr.push(((r.nombre || '') + ' ' + (r.institucion || '') + ' ' + (r.disciplina || '')).toLowerCase());
+        var badge = SECTOR_BADGE[r.sector] || 'gray';
+        var dot = ESTADO_DOT[r.estado] || 'dot-gray';
+        return '<tr class="t-linkrow" data-id="' + App.esc(r.id) + '" data-sector="' + App.esc(r.sector) + '" data-estado="' + App.esc(r.estado) + '">' +
+            '<td><div class="cell-lead">' +
+              '<div class="avatar ' + App.avatarClass(r.nombre) + '">' + App.esc(App.initials(r.nombre)) + '</div>' +
+              '<div><div class="t-primary">' + App.esc(r.nombre) + '</div>' +
+                '<div class="muted tiny">' + App.esc(r.institucion) + '</div></div></div></td>' +
+            '<td><span class="badge ' + badge + '">' + App.esc(r.sector) + '</span></td>' +
+            '<td>' + App.esc(r.disciplina) + '</td>' +
+            '<td class="right"><span class="num">' + App.num(r.publicaciones) + '</span></td>' +
+            '<td class="right"><span class="num">' + App.num(r.proyectos) + '</span></td>' +
+            '<td><span class="status"><span class="dot ' + dot + '"></span>' + App.esc(r.estado) + '</span></td>' +
+            '<td class="right"><button class="btn btn-sm btn-ghost" tabindex="-1">' + App.icon('eye') + ' Ver</button></td>' +
+          '</tr>';
+      }).join('');
+      tbody.innerHTML = rowsHtml;
+
+      var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+      rows.forEach(function (tr, i) { tr._q = qArr[i]; });
+
+      document.getElementById('totCount').textContent = total;
+
+      /* ---- Navegación por fila completa ---- */
+      tbody.addEventListener('click', function (e) {
+        var tr = e.target.closest('tr');
+        if (!tr || !tr.dataset.id) return;
+        window.location.href = 'investigador.html?id=' + encodeURIComponent(tr.dataset.id);
+      });
+
+      /* ---- Filtro en vivo ---- */
+      var q = document.getElementById('q');
+      var fSector = document.getElementById('fSector');
+      var fEstado = document.getElementById('fEstado');
+      var resCount = document.getElementById('resCount');
+      var emptyState = document.getElementById('emptyState');
+
+      function applyFilter() {
+        var term = (q.value || '').trim().toLowerCase();
+        var sec = fSector.value;
+        var est = fEstado.value;
+        var shown = 0;
+        rows.forEach(function (tr) {
+          var okQ = !term || tr._q.indexOf(term) !== -1;
+          var okS = !sec || tr.dataset.sector === sec;
+          var okE = !est || tr.dataset.estado === est;
+          var vis = okQ && okS && okE;
+          tr.style.display = vis ? '' : 'none';
+          if (vis) shown++;
+        });
+        resCount.textContent = shown;
+        emptyState.style.display = shown ? 'none' : '';
+      }
+
+      q.addEventListener('input', applyFilter);
+      fSector.addEventListener('change', applyFilter);
+      fEstado.addEventListener('change', applyFilter);
+      applyFilter();
+
+      App.reveal();
+    });
+
+    /* ---- Acciones de cabecera (prototipo) ---- */
+    document.getElementById('btnExport').addEventListener('click', function () {
+      var b = this;
+      b.innerHTML = App.icon('check') + ' Generado';
+      setTimeout(function () { b.innerHTML = App.icon('download') + ' Exportar'; }, 1600);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Usuarios, Roles y Auditoría · Repositorio Nacional CTI</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="usuarios" data-title="Usuarios, Roles y Auditoría">
+  <main class="content">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Administración</div>
+        <h1 class="page-title">Usuarios, Roles y Auditoría</h1>
+        <p class="page-sub">Control de acceso basado en roles (RBAC) y trazabilidad de operaciones.</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="wrap-tools">
+        <button class="btn btn-primary" id="btnNuevo"><span id="icPlus"></span> Nuevo usuario</button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="utabs" id="utabs">
+      <div class="utab active" data-pane="usuarios">Usuarios</div>
+      <div class="utab" data-pane="roles">Roles y permisos</div>
+      <div class="utab" data-pane="audit">Bitácora de auditoría</div>
+    </div>
+
+    <!-- ============ PANE: Usuarios ============ -->
+    <div id="pane-usuarios" style="margin-top:20px">
+      <div class="toolbar">
+        <div class="field grow"><span id="icSearch"></span><input id="uSearch" placeholder="Buscar por nombre, correo o unidad…" autocomplete="off"></div>
+        <select class="field" id="uRol"><option value="">Todos los roles</option></select>
+        <select class="field" id="uEstado">
+          <option value="">Todo estado</option>
+          <option value="Activo">Activo</option>
+          <option value="Inactivo">Inactivo</option>
+        </select>
+      </div>
+
+      <div class="card reveal">
+        <div class="card-head">
+          <h3>Cuentas del sistema</h3>
+          <span class="sub" id="uCount"></span>
+          <div class="tools"><button class="btn btn-sm btn-ghost" id="btnUExport"><span id="icDl"></span> Exportar</button></div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Unidad</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th>Último acceso</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="uBody"></tbody>
+          </table>
+        </div>
+        <div class="card-note"><span id="icShieldNote"></span> Todas las acciones sobre cuentas quedan registradas en la bitácora de auditoría.</div>
+      </div>
+    </div>
+
+    <!-- ============ PANE: Roles y permisos ============ -->
+    <div id="pane-roles" style="margin-top:20px;display:none">
+      <div class="grid g3" id="rolesGrid"></div>
+    </div>
+
+    <!-- ============ PANE: Bitácora de auditoría ============ -->
+    <div id="pane-audit" style="margin-top:20px;display:none">
+      <div class="card reveal">
+        <div class="card-head">
+          <h3>Registro de operaciones</h3>
+          <span class="sub">Trazabilidad de cambios en el sistema</span>
+          <div class="tools"><span class="badge outline" id="audCount"></span></div>
+        </div>
+        <div class="card-body" style="padding-top:8px">
+          <div class="list" id="auditList"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.getElementById('icPlus').innerHTML = App.icon('plus');
+    document.getElementById('icSearch').innerHTML = App.icon('search');
+    document.getElementById('icDl').innerHTML = App.icon('download');
+    document.getElementById('icShieldNote').innerHTML = App.icon('shield');
+
+    /* ---- Tabs ---- */
+    var PANES = ['usuarios', 'roles', 'audit'];
+    document.querySelectorAll('.utab').forEach(function (t) {
+      t.addEventListener('click', function () {
+        document.querySelectorAll('.utab').forEach(function (x) { x.classList.remove('active'); });
+        t.classList.add('active');
+        var pane = t.dataset.pane;
+        PANES.forEach(function (p) { document.getElementById('pane-' + p).style.display = (p === pane) ? '' : 'none'; });
+        App.reveal();
+      });
+    });
+
+    /* ---- Color maps ---- */
+    var rolBadge = {
+      'Administrador': 'navy',
+      'Gestor de Indicadores': 'teal',
+      'Gestor de Proyectos': 'teal',
+      'Validador': 'amber',
+      'Analista': 'gray',
+      'Consulta pública': 'gray'
+    };
+    // tipo de evento -> color suave del tl-ic
+    var audColor = {
+      check: 'green', check2: 'green', plus: 'green',
+      edit: 'amber', shield: 'amber',
+      x: 'red',
+      file: 'teal', download: 'teal'
+    };
+    var audCss = {
+      green: 'background:rgba(47,163,107,.12);color:#1F7A4E',
+      amber: 'background:rgba(224,164,59,.16);color:#9C6E14',
+      red: 'background:rgba(216,86,75,.12);color:#B23A2C',
+      teal: 'background:var(--teal-050);color:var(--teal-700)'
+    };
+
+    App.data('usuarios').then(function (d) {
+      if (!d) return;
+
+      /* ---- Usuarios: filtros ---- */
+      var usuarios = d.usuarios || [];
+      var selRol = document.getElementById('uRol');
+      (d.roles || []).forEach(function (r) {
+        selRol.appendChild(App.el('<option value="' + App.esc(r.nombre) + '">' + App.esc(r.nombre) + '</option>'));
+      });
+
+      var tbody = document.getElementById('uBody');
+      var qEl = document.getElementById('uSearch');
+      var estEl = document.getElementById('uEstado');
+
+      function userRow(u) {
+        var rb = rolBadge[u.rol] || 'gray';
+        var dot = u.estado === 'Activo' ? 'dot-green' : 'dot-gray';
+        return '<tr>' +
+          '<td><div class="cell-lead"><div class="avatar ' + App.avatarClass(u.nombre) + '">' + App.esc(App.initials(u.nombre)) + '</div>' +
+            '<div><div class="t-primary">' + App.esc(u.nombre) + '</div><div class="muted tiny">' + App.esc(u.email) + '</div></div></div></td>' +
+          '<td class="muted">' + App.esc(u.unidad) + '</td>' +
+          '<td><span class="badge ' + rb + '">' + App.esc(u.rol) + '</span></td>' +
+          '<td><span class="status"><span class="dot ' + dot + '"></span>' + App.esc(u.estado) + '</span></td>' +
+          '<td class="mono muted tiny">' + App.esc(u.ultimoAcceso) + '</td>' +
+          '<td><div style="display:flex;gap:6px;justify-content:flex-end">' +
+            '<button class="btn btn-sm btn-ghost" title="Editar">' + App.icon('edit') + '</button>' +
+            '<button class="btn btn-sm btn-ghost" title="Ver detalle">' + App.icon('eye') + '</button></div></td>' +
+        '</tr>';
+      }
+
+      function renderUsers() {
+        var q = (qEl.value || '').trim().toLowerCase();
+        var fr = selRol.value, fe = estEl.value;
+        var rows = usuarios.filter(function (u) {
+          if (fr && u.rol !== fr) return false;
+          if (fe && u.estado !== fe) return false;
+          if (q) {
+            var hay = (u.nombre + ' ' + u.email + ' ' + u.unidad).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+        tbody.innerHTML = rows.length
+          ? rows.map(userRow).join('')
+          : '<tr><td colspan="6" class="center muted" style="padding:26px">Sin resultados para los filtros aplicados.</td></tr>';
+        var act = usuarios.filter(function (u) { return u.estado === 'Activo'; }).length;
+        document.getElementById('uCount').textContent = rows.length + ' de ' + usuarios.length + ' cuentas · ' + act + ' activas';
+      }
+      qEl.addEventListener('input', renderUsers);
+      selRol.addEventListener('change', renderUsers);
+      estEl.addEventListener('change', renderUsers);
+      renderUsers();
+
+      /* ---- Roles y permisos ---- */
+      var rg = document.getElementById('rolesGrid');
+      (d.roles || []).forEach(function (r) {
+        var chips = (r.permisos || []).map(function (p) {
+          return '<span class="badge gray">' + App.icon('check') + App.esc(p) + '</span>';
+        }).join('');
+        rg.appendChild(App.el(
+          '<div class="card reveal">' +
+            '<div class="card-head">' +
+              '<div class="tl-ic">' + App.icon('shield') + '</div>' +
+              '<h3>' + App.esc(r.nombre) + '</h3>' +
+              '<div class="tools"><span class="badge teal">' + App.num(r.usuarios) + ' usuarios</span></div>' +
+            '</div>' +
+            '<div class="card-body">' +
+              '<p class="muted" style="margin:0 0 14px;font-size:13px">' + App.esc(r.desc) + '</p>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px">' + chips + '</div>' +
+            '</div>' +
+          '</div>'));
+      });
+
+      /* ---- Bitácora de auditoría ---- */
+      var al = document.getElementById('auditList');
+      (d.auditoria || []).forEach(function (a) {
+        var col = audColor[a.tipo] || 'teal';
+        al.appendChild(App.el(
+          '<div class="row">' +
+            '<div class="tl-ic" style="' + (audCss[col] || audCss.teal) + '">' + App.icon(a.tipo) + '</div>' +
+            '<div class="txt"><b>' + App.esc(a.usuario) + ' · ' + App.esc(a.accion) + '</b>' +
+              '<p>' + App.esc(a.modulo) + ' — ' + App.esc(a.detalle) + '</p></div>' +
+            '<span class="when">' + App.esc(a.fecha) + '</span>' +
+          '</div>'));
+      });
+      document.getElementById('audCount').textContent = (d.auditoria || []).length + ' eventos';
+
+      App.reveal();
+    });
+
+    /* ---- Feedback de botones (prototipo) ---- */
+    document.getElementById('btnNuevo').addEventListener('click', function () {
+      var b = this; b.innerHTML = App.icon('check') + ' Formulario listo';
+      setTimeout(function () { b.innerHTML = App.icon('plus') + ' Nuevo usuario'; }, 1600);
+    });
+    document.getElementById('btnUExport').addEventListener('click', function () {
+      var b = this; b.innerHTML = App.icon('check') + ' Generado';
+      setTimeout(function () { b.innerHTML = App.icon('download') + ' Exportar'; }, 1600);
+    });
+  </script>
+</body>
+</html>

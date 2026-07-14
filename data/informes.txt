@@ -1,0 +1,24 @@
+{
+  "informes": [
+    { "id": "INF-2026-018", "titulo": "Avance trimestral de proyectos — 1.er trimestre 2026", "tipo": "Avance", "alcance": "Institución", "periodo": "2026-T1", "estado": "Generado", "fecha": "2026-04-08", "autor": "Dirección de Proyectos", "planificado": 100, "ejecutado": 82 },
+    { "id": "INF-2026-017", "titulo": "Cumplimiento de indicadores permanentes 2025", "tipo": "Cumplimiento", "alcance": "Institución", "periodo": "2025", "estado": "Generado", "fecha": "2026-02-20", "autor": "Unidad de Estadística", "planificado": 100, "ejecutado": 91 },
+    { "id": "INF-2026-015", "titulo": "Informe de avance — Vigilancia genómica de arbovirus", "tipo": "Avance", "alcance": "Proyecto", "periodo": "2026-T1", "estado": "Generado", "fecha": "2026-04-05", "autor": "F. Osorio Lagos", "planificado": 60, "ejecutado": 58 },
+    { "id": "INF-2026-021", "titulo": "Cumplimiento de metas — Secretaría de Salud", "tipo": "Cumplimiento", "alcance": "Institución", "periodo": "2026-T1", "estado": "Borrador", "fecha": "2026-04-11", "autor": "Dirección de Vinculación", "planificado": 100, "ejecutado": 74 },
+    { "id": "INF-2026-012", "titulo": "Avance físico-financiero — Microrredes solares", "tipo": "Avance", "alcance": "Proyecto", "periodo": "2025-T4", "estado": "Generado", "fecha": "2026-01-18", "autor": "É. Palma Rivera", "planificado": 65, "ejecutado": 67 },
+    { "id": "INF-2026-024", "titulo": "Informe anual de ciencia y tecnología 2025", "tipo": "Cumplimiento", "alcance": "Período", "periodo": "2025", "estado": "Programado", "fecha": "2026-05-15", "autor": "Dirección Ejecutiva", "planificado": 100, "ejecutado": 0 },
+    { "id": "INF-2026-009", "titulo": "Avance — Resistencia a la Sigatoka negra", "tipo": "Avance", "alcance": "Proyecto", "periodo": "2025", "estado": "Generado", "fecha": "2026-01-05", "autor": "J.R. Aguilar", "planificado": 100, "ejecutado": 100 },
+    { "id": "INF-2026-020", "titulo": "Cumplimiento por área de innovación — 2026", "tipo": "Cumplimiento", "alcance": "Período", "periodo": "2026-T1", "estado": "Borrador", "fecha": "2026-04-10", "autor": "Unidad de Estadística", "planificado": 100, "ejecutado": 78 }
+  ],
+  "cumplimientoPorArea": [
+    { "area": "Salud", "plan": 100, "real": 86 },
+    { "area": "Agrícola", "plan": 100, "real": 92 },
+    { "area": "Tecnológica", "plan": 100, "real": 71 },
+    { "area": "Ambiental", "plan": 100, "real": 68 },
+    { "area": "Energética", "plan": 100, "real": 79 },
+    { "area": "Social", "plan": 100, "real": 88 },
+    { "area": "Industrial", "plan": 100, "real": 63 }
+  ],
+  "resumen": {
+    "generados": 42, "borradores": 6, "programados": 3, "cumplimientoPromedio": 82
+  }
+}

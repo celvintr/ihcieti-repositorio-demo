@@ -1,0 +1,48 @@
+{
+  "kpis": [
+    { "label": "Investigadores registrados", "value": 1284, "delta": 8.4, "dir": "up", "cap": "vs. trimestre anterior", "icon": "users", "accent": "teal" },
+    { "label": "Proyectos de innovación", "value": 342, "delta": 5.1, "dir": "up", "cap": "48 activos este año", "icon": "flask", "accent": "navy" },
+    { "label": "Indicadores monitoreados", "value": 76, "delta": 0, "dir": "flat", "cap": "32 permanentes · 44 temporales", "icon": "gauge", "accent": "amber" },
+    { "label": "Cumplimiento de metas", "value": 82, "suffix": "%", "delta": 3.2, "dir": "up", "cap": "promedio institucional", "icon": "target", "accent": "green" }
+  ],
+  "investigadoresPorSector": [
+    { "name": "Público", "value": 612 },
+    { "name": "Privado", "value": 404 },
+    { "name": "Independiente", "value": 268 }
+  ],
+  "proyectosPorArea": [
+    { "name": "Salud", "value": 68 },
+    { "name": "Agrícola", "value": 61 },
+    { "name": "Tecnológica", "value": 54 },
+    { "name": "Ambiental", "value": 47 },
+    { "name": "Social", "value": 41 },
+    { "name": "Energética", "value": 39 },
+    { "name": "Industrial", "value": 32 }
+  ],
+  "evolucion": {
+    "categories": ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026"],
+    "investigadores": [540, 610, 712, 835, 940, 1060, 1180, 1284],
+    "proyectos": [120, 150, 178, 205, 244, 286, 318, 342]
+  },
+  "regiones": [
+    { "name": "Francisco Morazán", "value": 386 },
+    { "name": "Cortés", "value": 312 },
+    { "name": "Atlántida", "value": 140 },
+    { "name": "Comayagua", "value": 98 },
+    { "name": "Choluteca", "value": 74 },
+    { "name": "Otros departamentos", "value": 274 }
+  ],
+  "actividad": [
+    { "icon": "check2", "title": "Perfil verificado", "desc": "Dra. Ana L. Fonseca fue validada en el directorio", "when": "hace 12 min" },
+    { "icon": "flask", "title": "Nuevo proyecto registrado", "desc": "PRY-2026-042 · Biofertilizantes de bajo costo", "when": "hace 1 h" },
+    { "icon": "gauge", "title": "Indicador actualizado", "desc": "IND-P-07 Patentes solicitadas · +3 en 2026", "when": "hace 3 h" },
+    { "icon": "file", "title": "Informe generado", "desc": "Avance trimestral · Secretaría de Salud", "when": "hace 5 h" },
+    { "icon": "users", "title": "Solicitud de registro", "desc": "8 investigadores del sector privado pendientes", "when": "ayer" }
+  ],
+  "validacion": [
+    { "nombre": "Roberto Mejía Cálix", "institucion": "UNITEC", "sector": "Privado", "cuando": "hace 2 h" },
+    { "nombre": "Sandra Villatoro", "institucion": "UNAH-VS", "sector": "Público", "cuando": "hace 6 h" },
+    { "nombre": "Luis F. Andino", "institucion": "Independiente", "sector": "Independiente", "cuando": "ayer" },
+    { "nombre": "Karen Discua", "institucion": "Zamorano", "sector": "Privado", "cuando": "ayer" }
+  ]
+}

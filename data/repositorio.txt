@@ -1,0 +1,13 @@
+{
+  "stats": { "documentos": 1846, "datasets": 214, "patentes": 27, "descargas": 38420 },
+  "documentos": [
+    { "titulo": "Informe final — Resistencia a la Sigatoka negra en musáceas", "proyecto": "PRY-2024-088", "tipo": "Informe final", "formato": "PDF", "tamano": "8.4 MB", "fecha": "2025-12-20", "autor": "J.R. Aguilar", "descargas": 342, "area": "Agrícola" },
+    { "titulo": "Dataset — Secuencias genómicas de arbovirus 2025-2026", "proyecto": "PRY-2026-009", "tipo": "Dataset", "formato": "CSV", "tamano": "126 MB", "fecha": "2026-03-30", "autor": "F. Osorio Lagos", "descargas": 88, "area": "Salud" },
+    { "titulo": "Protocolo — Producción de inóculos microbianos", "proyecto": "PRY-2026-014", "tipo": "Protocolo", "formato": "PDF", "tamano": "2.1 MB", "fecha": "2026-03-12", "autor": "C. Zelaya Bonilla", "descargas": 156, "area": "Agrícola" },
+    { "titulo": "Artículo — Microrredes solares en La Mosquitia", "proyecto": "PRY-2025-121", "tipo": "Artículo", "formato": "PDF", "tamano": "3.7 MB", "fecha": "2026-02-02", "autor": "É. Palma Rivera", "descargas": 210, "area": "Energética" },
+    { "titulo": "Patente — Material biodegradable a partir de raquis", "proyecto": "PRY-2025-076", "tipo": "Patente", "formato": "PDF", "tamano": "1.2 MB", "fecha": "2026-01-25", "autor": "R. Mejía Cálix", "descargas": 61, "area": "Industrial" },
+    { "titulo": "Dataset — Microzonificación sísmica del Distrito Central", "proyecto": "PRY-2026-018", "tipo": "Dataset", "formato": "CSV", "tamano": "54 MB", "fecha": "2026-03-28", "autor": "W. Sabillón Torres", "descargas": 47, "area": "Ambiental" },
+    { "titulo": "Informe de avance — Diagnóstico rápido de café", "proyecto": "PRY-2025-054", "tipo": "Informe de avance", "formato": "PDF", "tamano": "5.9 MB", "fecha": "2026-03-15", "autor": "K. Discua Ávila", "descargas": 129, "area": "Agrícola" },
+    { "titulo": "Artículo — Innovación social en juventudes hondureñas", "proyecto": "PRY-2024-113", "tipo": "Artículo", "formato": "PDF", "tamano": "2.8 MB", "fecha": "2025-11-30", "autor": "M.J. Cárcamo", "descargas": 174, "area": "Social" }
+  ]
+}

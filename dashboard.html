@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de control · Repositorio Nacional CTI</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="dashboard" data-title="Panel de control">
+  <main class="content">
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Observatorio Nacional de Ciencia y Tecnología</div>
+        <h1 class="page-title">Panel de control</h1>
+        <p class="page-sub">Estado general del ecosistema nacional de investigación e innovación · período 2026.</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="wrap-tools">
+        <div class="field hide-sm"><span id="icCal"></span><span class="mono" style="font-size:12.5px;color:var(--ink)">2026</span></div>
+        <button class="btn btn-primary" id="btnExport"><span id="icDl"></span> Exportar</button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="grid g4" id="kpis" style="margin-bottom:18px"></div>
+
+    <!-- Row: evolución + sector -->
+    <div class="grid g3" style="margin-bottom:18px">
+      <div class="card col-2 reveal">
+        <div class="card-head">
+          <h3>Evolución del ecosistema</h3><span class="sub">2019 – 2026</span>
+          <div class="tools"><span class="badge teal"><span class="d"></span> Investigadores</span><span class="badge navy"><span class="d"></span> Proyectos</span></div>
+        </div>
+        <div class="card-body"><div id="chEvo" class="chart"></div></div>
+      </div>
+      <div class="card reveal">
+        <div class="card-head"><h3>Investigadores por sector</h3></div>
+        <div class="card-body"><div id="chSector" class="chart"></div><div class="legend" id="sectorLegend"></div></div>
+      </div>
+    </div>
+
+    <!-- Row: áreas + validación -->
+    <div class="grid g3" style="margin-bottom:18px">
+      <div class="card col-2 reveal">
+        <div class="card-head"><h3>Proyectos por área de innovación</h3><span class="sub">342 proyectos</span></div>
+        <div class="card-body"><div id="chArea" class="chart"></div></div>
+      </div>
+      <div class="card reveal">
+        <div class="card-head"><h3>Cola de validación</h3><div class="tools"><a class="btn btn-sm btn-ghost" href="investigadores.html">Ver todo</a></div></div>
+        <div class="card-body" style="padding-top:6px"><div class="list" id="valList"></div></div>
+      </div>
+    </div>
+
+    <!-- Row: actividad + territorio -->
+    <div class="grid g3">
+      <div class="card col-2 reveal">
+        <div class="card-head"><h3>Actividad reciente</h3></div>
+        <div class="card-body" style="padding-top:6px"><div class="list" id="actList"></div></div>
+      </div>
+      <div class="card reveal">
+        <div class="card-head"><h3>Distribución territorial</h3></div>
+        <div class="card-body" id="regList"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="assets/vendor/apexcharts.min.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.getElementById('icCal').innerHTML = App.icon('calendar');
+    document.getElementById('icDl').innerHTML = App.icon('download');
+
+    var ACCENT = {
+      teal:  ['#0FA9A0', '#E6F6F4'],
+      navy:  ['#17416B', 'rgba(23,65,107,.10)'],
+      amber: ['#E0A43B', 'rgba(224,164,59,.14)'],
+      green: ['#2FA36B', 'rgba(47,163,107,.13)']
+    };
+
+    App.data('resumen').then(function (d) {
+      if (!d) return;
+
+      /* ---- KPIs ---- */
+      var kpiWrap = document.getElementById('kpis');
+      d.kpis.forEach(function (k, i) {
+        var a = ACCENT[k.accent] || ACCENT.teal;
+        var dcls = k.dir === 'up' ? 'up' : (k.dir === 'down' ? 'down' : 'flat');
+        var dic = k.dir === 'up' ? 'arrowUp' : (k.dir === 'down' ? 'arrowDown' : 'dot');
+        var card = App.el(
+          '<div class="kpi reveal" style="--accent:' + a[0] + ';--accent-050:' + a[1] + ';animation-delay:' + (i * 60) + 'ms">' +
+            '<div class="kpi-top"><div><div class="kpi-label">' + k.label + '</div>' +
+              '<div class="kpi-value" data-to="' + k.value + '" data-suffix="' + (k.suffix || '') + '">0</div></div>' +
+              '<div class="kpi-ic">' + App.icon(k.icon) + '</div></div>' +
+            '<div class="kpi-foot"><span class="delta ' + dcls + '">' + App.icon(dic) + (k.delta ? k.delta + '%' : '0%') + '</span>' +
+              '<span class="cap">' + k.cap + '</span></div></div>');
+        kpiWrap.appendChild(card);
+        App.countUp(card.querySelector('.kpi-value'), k.value, { suffix: k.suffix || '', dur: 1000 });
+      });
+      App.reveal(kpiWrap);
+
+      /* ---- Evolución (area) ---- */
+      new ApexCharts(document.getElementById('chEvo'), App.apex({
+        chart: { type: 'area', height: 300 },
+        series: [
+          { name: 'Investigadores', data: d.evolucion.investigadores },
+          { name: 'Proyectos', data: d.evolucion.proyectos }
+        ],
+        colors: ['#0FA9A0', '#17416B'],
+        stroke: { curve: 'smooth', width: 3 },
+        fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: .28, opacityTo: .02, stops: [0, 90] } },
+        xaxis: { categories: d.evolucion.categories },
+        legend: { show: false }, markers: { size: 0, hover: { size: 5 } }
+      })).render();
+
+      /* ---- Sector (donut) ---- */
+      var sec = d.investigadoresPorSector;
+      new ApexCharts(document.getElementById('chSector'), App.apex({
+        chart: { type: 'donut', height: 250 },
+        series: sec.map(function (s) { return s.value; }),
+        labels: sec.map(function (s) { return s.name; }),
+        colors: ['#0FA9A0', '#17416B', '#E0A43B'],
+        stroke: { width: 2, colors: ['#fff'] },
+        legend: { show: false },
+        plotOptions: { pie: { donut: { size: '68%', labels: { show: true,
+          total: { show: true, label: 'Total', fontFamily: "'Inter'", color: '#5E7183',
+            formatter: function () { return App.num(sec.reduce(function (a, s) { return a + s.value; }, 0)); } },
+          value: { fontFamily: "'JetBrains Mono'", fontSize: '22px', color: '#16242F' } } } } }
+      })).render();
+      var lg = document.getElementById('sectorLegend'); var cols = ['#0FA9A0', '#17416B', '#E0A43B'];
+      sec.forEach(function (s, i) { lg.appendChild(App.el('<div class="li"><span class="sw" style="background:' + cols[i] + '"></span>' + s.name + ' <b>' + App.num(s.value) + '</b></div>')); });
+
+      /* ---- Áreas (horizontal bar) ---- */
+      var ar = d.proyectosPorArea;
+      new ApexCharts(document.getElementById('chArea'), App.apex({
+        chart: { type: 'bar', height: 300 },
+        series: [{ name: 'Proyectos', data: ar.map(function (a) { return a.value; }) }],
+        xaxis: { categories: ar.map(function (a) { return a.name; }) },
+        plotOptions: { bar: { horizontal: true, borderRadius: 5, barHeight: '62%', distributed: true } },
+        colors: App.PALETTE, legend: { show: false },
+        dataLabels: { enabled: true, textAnchor: 'start', offsetX: 4, style: { fontFamily: "'JetBrains Mono'", fontSize: '11px', colors: ['#16242F'] } },
+        tooltip: { y: { formatter: function (v) { return v + ' proyectos'; } } }
+      })).render();
+
+      /* ---- Cola de validación ---- */
+      var vl = document.getElementById('valList');
+      var sectorBadge = { 'Público': 'navy', 'Privado': 'teal', 'Independiente': 'amber' };
+      d.validacion.forEach(function (v) {
+        vl.appendChild(App.el(
+          '<div class="row"><div class="avatar ' + App.avatarClass(v.nombre) + '">' + App.initials(v.nombre) + '</div>' +
+          '<div class="txt"><b>' + v.nombre + '</b><p>' + v.institucion + ' · <span class="badge ' + (sectorBadge[v.sector] || 'gray') + '">' + v.sector + '</span></p></div>' +
+          '<button class="btn btn-sm btn-primary">Validar</button></div>'));
+      });
+
+      /* ---- Actividad ---- */
+      var al = document.getElementById('actList');
+      d.actividad.forEach(function (a) {
+        al.appendChild(App.el(
+          '<div class="row"><div class="tl-ic">' + App.icon(a.icon) + '</div>' +
+          '<div class="txt"><b>' + a.title + '</b><p>' + a.desc + '</p></div>' +
+          '<span class="when">' + a.when + '</span></div>'));
+      });
+
+      /* ---- Regiones (meters) ---- */
+      var rl = document.getElementById('regList');
+      var max = Math.max.apply(null, d.regiones.map(function (r) { return r.value; }));
+      var barcols = ['', 'navy', 'amber', 'coral', 'green', ''];
+      d.regiones.forEach(function (r, i) {
+        var w = Math.round(r.value / max * 100);
+        var row = App.el(
+          '<div class="meter-row" style="margin:0 0 15px"><div class="lbl">' +
+          '<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:12.5px;color:var(--ink);font-weight:500">' + r.name + '</span><span class="val">' + App.num(r.value) + '</span></div>' +
+          '<div class="progress"><div class="bar ' + (barcols[i] || '') + '" style="width:0"></div></div></div></div>');
+        rl.appendChild(row);
+        requestAnimationFrame(function () { setTimeout(function () { row.querySelector('.bar').style.width = w + '%'; }, 120 + i * 80); });
+      });
+
+      App.reveal();
+    });
+
+    document.getElementById('btnExport').addEventListener('click', function () {
+      this.innerHTML = App.icon('check') + ' Generado'; var b = this; setTimeout(function () { b.innerHTML = App.icon('download') + ' Exportar'; }, 1600);
+    });
+  </script>
+</body>
+</html>

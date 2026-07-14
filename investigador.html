@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perfil del investigador · Repositorio Nacional CTI</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="investigadores" data-title="Perfil del investigador">
+  <main class="content">
+
+    <!-- 1) Volver al directorio -->
+    <a class="btn btn-sm btn-ghost" href="investigadores.html" style="margin-bottom:16px">
+      <span id="icBack" style="display:inline-flex;transform:rotate(180deg)"></span> Volver al directorio
+    </a>
+
+    <!-- Cabecera de módulo -->
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Registro Nacional de Investigadores</div>
+        <h1 class="page-title">Perfil del investigador</h1>
+        <p class="page-sub" id="pgSub">Ficha detallada del investigador registrado en el Repositorio Nacional CTI.</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="wrap-tools">
+        <button class="btn" id="btnEdit"><span id="icEdit"></span> Editar</button>
+        <button class="btn btn-primary" id="btnCv"><span id="icCv"></span> Exportar CV</button>
+      </div>
+    </div>
+
+    <!-- 2) Encabezado de identidad -->
+    <div class="card card-pad reveal" id="profileCard" style="margin-bottom:18px"></div>
+
+    <!-- 3) Statline -->
+    <div class="card card-pad reveal" id="statCard" style="margin-bottom:18px"></div>
+
+    <!-- 4) Producción científica + Datos del perfil -->
+    <div class="grid g3" style="margin-bottom:18px">
+      <div class="card col-2 reveal">
+        <div class="card-head"><h3>Producción científica</h3><span class="sub">Publicaciones registradas por año · 2021 – 2026</span></div>
+        <div class="card-body"><div id="chPub" class="chart"></div></div>
+      </div>
+      <div class="card reveal">
+        <div class="card-head"><h3>Datos del perfil</h3></div>
+        <div class="card-body"><div class="dl" id="perfilDl"></div></div>
+      </div>
+    </div>
+
+    <!-- 5) Proyectos vinculados -->
+    <div class="card reveal">
+      <div class="card-head">
+        <h3>Proyectos vinculados</h3><span class="sub" id="pryCount"></span>
+        <div class="tools"><a class="btn btn-sm btn-ghost" href="proyectos.html">Ver todos <span id="icMore" style="display:inline-flex"></span></a></div>
+      </div>
+      <div id="pryBody"></div>
+    </div>
+
+  </main>
+
+  <script src="assets/vendor/apexcharts.min.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    /* ---- iconos estáticos ---- */
+    document.getElementById('icBack').innerHTML = App.icon('arrowRight');
+    document.getElementById('icEdit').innerHTML = App.icon('edit');
+    document.getElementById('icCv').innerHTML   = App.icon('download');
+    document.getElementById('icMore').innerHTML = App.icon('chevronRight');
+
+    /* ---- mapeos de color ---- */
+    var SECTOR_BADGE = { 'Público': 'navy', 'Privado': 'teal', 'Independiente': 'amber' };
+    var ESTADO_DOT   = { 'Verificado': 'dot-green', 'En revisión': 'dot-amber', 'Pendiente': 'dot-gray' };
+    var AREA_BADGE   = { 'Salud': 'coral', 'Agrícola': 'green', 'Tecnológica': 'sky', 'Ambiental': 'teal', 'Energética': 'amber', 'Social': 'violet', 'Industrial': 'navy' };
+    var EST_BADGE    = { 'Activo': 'green', 'En ejecución': 'teal', 'Finalizado': 'navy', 'Formulación': 'amber', 'Suspendido': 'gray' };
+    var EST_BAR      = { 'Activo': 'green', 'En ejecución': '', 'Finalizado': 'navy', 'Formulación': 'amber', 'Suspendido': 'coral' };
+
+    /* serie de publicaciones por año, creciente, que suma ~total */
+    function pubSeries(total) {
+      var years = ['2021', '2022', '2023', '2024', '2025', '2026'];
+      var w = [0.11, 0.13, 0.16, 0.18, 0.20, 0.22];
+      var vals = w.map(function (x) { return Math.round(total * x); });
+      var diff = total - vals.reduce(function (a, b) { return a + b; }, 0);
+      vals[5] = Math.max(0, vals[5] + diff);
+      return { years: years, vals: vals };
+    }
+
+    function dlItem(k, v) { return '<div><div class="k">' + App.esc(k) + '</div><div class="v">' + App.esc(v) + '</div></div>'; }
+
+    App.data('investigadores').then(function (inv) {
+      if (!inv || !inv.investigadores || !inv.investigadores.length) return;
+      var list = inv.investigadores;
+      var id = new URLSearchParams(location.search).get('id') || 'INV-0001';
+      var p = list.filter(function (x) { return x.id === id; })[0] || list[0];
+
+      /* migas y subtítulo dinámicos */
+      var tt = document.querySelector('.topbar-title'); if (tt) tt.textContent = p.nombre;
+      document.getElementById('pgSub').textContent =
+        'Ficha completa de ' + p.nombre + ' — producción científica, indicadores y proyectos vinculados en el Registro Nacional CTI.';
+
+      /* ---- 2) Encabezado de identidad ---- */
+      document.getElementById('profileCard').innerHTML =
+        '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
+          '<div class="avatar lg ' + App.avatarClass(p.nombre) + '">' + App.initials(p.nombre) + '</div>' +
+          '<div style="min-width:0">' +
+            '<h2 style="font-size:21px;line-height:1.15">' + App.esc(p.nombre) + '</h2>' +
+            '<p class="muted" style="margin:5px 0 11px;font-size:13.5px">' + App.esc(p.cargo) + ' · ' + App.esc(p.institucion) + '</p>' +
+            '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
+              '<span class="badge ' + (SECTOR_BADGE[p.sector] || 'gray') + '">' + App.esc(p.sector) + '</span>' +
+              '<span class="status"><span class="dot ' + (ESTADO_DOT[p.estado] || 'dot-gray') + '"></span>' + App.esc(p.estado) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div style="margin-left:auto;text-align:right;min-width:140px">' +
+            '<div class="k" style="margin-bottom:3px">Código de registro</div>' +
+            '<div class="mono" style="font-size:14px;color:var(--ink);font-weight:600">' + App.esc(p.id) + '</div>' +
+            '<div style="margin-top:9px"><span class="badge outline">' + App.esc(p.region) + '</span></div>' +
+          '</div>' +
+        '</div>';
+
+      /* ---- 3) Statline ---- */
+      document.getElementById('statCard').innerHTML =
+        '<div class="statline">' +
+          '<div class="s"><div class="n">' + App.num(p.publicaciones) + '</div><div class="l">Publicaciones</div></div>' +
+          '<div class="s"><div class="n">' + App.num(p.patentes) + '</div><div class="l">Patentes</div></div>' +
+          '<div class="s"><div class="n">' + App.num(p.proyectos) + '</div><div class="l">Proyectos</div></div>' +
+          '<div class="s"><div class="n">' + App.num(p.hindex) + '</div><div class="l">Índice h</div></div>' +
+        '</div>';
+
+      /* ---- 4a) Producción científica (bar) ---- */
+      var ps = pubSeries(p.publicaciones);
+      new ApexCharts(document.getElementById('chPub'), App.apex({
+        chart: { type: 'bar', height: 300 },
+        series: [{ name: 'Publicaciones', data: ps.vals }],
+        xaxis: { categories: ps.years },
+        plotOptions: { bar: { columnWidth: '52%', borderRadius: 5 } },
+        colors: ['#0FA9A0'],
+        dataLabels: { enabled: true, offsetY: -18, style: { fontFamily: "'JetBrains Mono'", fontSize: '11px', colors: ['#16242F'] } },
+        tooltip: { y: { formatter: function (v) { return v + ' publicaciones'; } } }
+      })).render();
+
+      /* ---- 4b) Datos del perfil ---- */
+      document.getElementById('perfilDl').innerHTML =
+        dlItem('Disciplina', p.disciplina) +
+        dlItem('Grado académico', p.grado) +
+        dlItem('Región', p.region) +
+        '<div><div class="k">ORCID</div><div class="v mono">' + App.esc(p.orcid) + '</div></div>' +
+        '<div><div class="k">Correo</div><div class="v"><a href="mailto:' + App.esc(p.email) + '" style="color:var(--teal-700)">' + App.esc(p.email) + '</a></div></div>' +
+        dlItem('Sector', p.sector);
+
+      App.reveal();
+
+      /* ---- 5) Proyectos vinculados ---- */
+      App.data('proyectos').then(function (pr) {
+        var body = document.getElementById('pryBody');
+        var sub = document.getElementById('pryCount');
+        if (!pr || !pr.proyectos) {
+          body.innerHTML = '<div class="card-body"><div class="banner demo">' + App.icon('database') + ' No se pudieron cargar los proyectos vinculados.</div></div>';
+          App.reveal(); return;
+        }
+        var mine = pr.proyectos.filter(function (x) { return x.ip === p.nombre; });
+        var participacion = false;
+        if (!mine.length) { mine = pr.proyectos.slice(0, 3); participacion = true; }
+        sub.textContent = participacion
+          ? (mine.length + ' proyectos · participación')
+          : (mine.length + ' proyectos como investigador principal');
+
+        var rows = mine.map(function (x) {
+          var href = 'proyecto.html?id=' + encodeURIComponent(x.id);
+          return '<tr class="t-linkrow" data-href="' + href + '">' +
+            '<td><span class="badge outline mono">' + App.esc(x.id) + '</span></td>' +
+            '<td class="t-primary"><a href="' + href + '">' + App.esc(x.nombre) + '</a></td>' +
+            '<td><span class="badge ' + (AREA_BADGE[x.area] || 'gray') + '">' + App.esc(x.area) + '</span></td>' +
+            '<td><span class="badge ' + (EST_BADGE[x.estado] || 'gray') + '">' + App.esc(x.estado) + '</span></td>' +
+            '<td><div style="display:flex;align-items:center;gap:10px">' +
+              '<div class="progress"><div class="bar ' + (EST_BAR[x.estado] || '') + '" style="width:0"></div></div>' +
+              '<span class="num" style="min-width:34px">' + x.avance + '%</span></div></td>' +
+          '</tr>';
+        }).join('');
+
+        body.innerHTML =
+          '<div class="table-wrap"><table class="table"><thead><tr>' +
+            '<th>Código</th><th>Proyecto</th><th>Área</th><th>Estado</th><th>Avance</th>' +
+          '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+
+        body.querySelectorAll('tr.t-linkrow').forEach(function (tr) {
+          tr.addEventListener('click', function (e) { if (e.target.tagName !== 'A') location.href = tr.dataset.href; });
+        });
+        requestAnimationFrame(function () {
+          setTimeout(function () {
+            body.querySelectorAll('.bar').forEach(function (b, i) { b.style.width = mine[i].avance + '%'; });
+          }, 150);
+        });
+        App.reveal();
+      });
+    });
+
+    /* ---- feedback de botones (prototipo) ---- */
+    document.getElementById('btnCv').addEventListener('click', function () {
+      var b = this; b.innerHTML = App.icon('check') + ' CV generado';
+      setTimeout(function () { b.innerHTML = App.icon('download') + ' Exportar CV'; }, 1600);
+    });
+  </script>
+</body>
+</html>
